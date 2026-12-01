@@ -71,11 +71,13 @@ jobs:
       - name: installer
         shell: pwsh
         run: |
-          choco install innosetup --yes --no-progress
+          # GitHub's Windows images usually have it already; install only when missing.
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --yes --no-progress }
           $env:PROCWATCH_VERSION = $env:VERSION
           $env:PROCWATCH_BUILD = (Resolve-Path target/release).Path
           $env:PROCWATCH_DIST = (Resolve-Path dist).Path
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/procwatch.iss
+          & $iscc installer/procwatch.iss
 
       # The installer is what people download and run, so it's signed too (the signed copy
       # replaces it in dist/, under the same name). Before the checksums, so they match it.
