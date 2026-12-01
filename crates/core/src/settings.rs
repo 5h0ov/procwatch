@@ -145,6 +145,11 @@ impl Column {
     ];
 }
 
+/// The least opaque the window background may be (90% transparency). A fully see-through
+/// background over the OS blur left text floating on nothing, and is the state one PC's graphics
+/// driver crashed in; a saved 0 from older versions is raised to this.
+pub const MIN_OPACITY: f32 = 0.1;
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
@@ -171,7 +176,7 @@ pub struct Settings {
     pub window_pos: Option<[f32; 2]>,
     pub window_maximized: bool,
     pub backdrop: Backdrop,
-    /// Opacity of the window background (text stays solid): 0.0 to 1.0.
+    /// Opacity of the window background (text stays solid): `MIN_OPACITY` to 1.0.
     pub opacity: f32,
     /// The CPU's idle draw learned last time (`power::IdleBaseline`), so per-app watts are right from
     /// the start instead of after ten minutes of learning.

@@ -145,7 +145,11 @@ impl App {
     fn apply_theme(&mut self, ui: &egui::Ui, frame: &eframe::Frame) {
         let dark = ui.visuals().dark_mode;
         // With the backdrop off the background is always solid, whatever the slider says.
-        let opacity = if self.settings.backdrop == settings::Backdrop::Off { 1.0 } else { self.settings.opacity };
+        let opacity = if self.settings.backdrop == settings::Backdrop::Off {
+            1.0
+        } else {
+            self.settings.opacity.max(settings::MIN_OPACITY)
+        };
         let wanted = (
             self.settings.theme,
             self.settings.preset,
@@ -159,10 +163,18 @@ impl App {
         }
         if self.applied_theme != Some(wanted) {
             theme::apply(ui.ctx(), wanted.0, wanted.1, wanted.2, opacity);
+            // The OS blur only depends on its kind and light/dark, not on the transparency slider or
+            // the colours (procwatch draws those itself). Asked again only when one of those two
+            // changes: re-applying it on every step of a slider drag sent the compositor and the
+            // graphics driver dozens of requests a second, and one PC blue-screened (a driver bug,
+            // but one this storm of calls set off).
+            let backdrop_changed = self.applied_theme.is_none_or(|a| (a.4, a.5) != (self.settings.backdrop, dark));
             if self.settings.backdrop == settings::Backdrop::Off && self.applied_theme.is_some() {
-                self.backdrop_off_pending = true;
-                ui.ctx().request_repaint();
-            } else {
+                if backdrop_changed {
+                    self.backdrop_off_pending = true;
+                    ui.ctx().request_repaint();
+                }
+            } else if backdrop_changed {
                 window::apply_backdrop(frame, self.settings.backdrop, dark);
             }
             self.applied_theme = Some(wanted);

@@ -163,10 +163,33 @@ pub fn set_backdrop(hwnd: isize, blur: Option<crate::Blur>, dark: bool) {
     const ACCENT_ENABLE_BLURBEHIND: i32 = 3;
     const ACCENT_ENABLE_ACRYLICBLURBEHIND: i32 = 4;
 
+    // Only what changed reaches the compositor, and the (undocumented) blur call never runs until
+    // blur is wanted. These calls end up in the compositor and the graphics driver; on one PC a
+    // theme change, with Opaque and no blur ever turned on, was followed by a blue screen (kernel
+    // heap corruption, from a driver), so procwatch sends nothing it doesn't have to.
+    use std::sync::Mutex;
+    static LAST: Mutex<Option<(isize, Option<crate::Blur>, bool)>> = Mutex::new(None);
+    static BLUR_EVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let prev = last.filter(|l| l.0 == hwnd);
+    *last = Some((hwnd, blur, dark));
+    drop(last);
+    let dark_changed = prev.is_none_or(|p| p.2 != dark);
+    let blur_changed = prev.is_none_or(|p| p.1 != blur);
+    if blur.is_some() {
+        BLUR_EVER.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let blur_call = blur_changed && (blur.is_some() || BLUR_EVER.load(std::sync::atomic::Ordering::Relaxed));
+
     let h = HWND(hwnd as *mut _);
     let dark_i: i32 = dark.into();
     unsafe {
-        let _ = DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_i as *const i32 as *const _, 4);
+        if dark_changed {
+            let _ = DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_i as *const i32 as *const _, 4);
+        }
+        if !blur_call {
+            return;
+        }
         let Ok(user32) = GetModuleHandleA(s!("user32.dll")) else { return };
         let Some(f) = GetProcAddress(user32, s!("SetWindowCompositionAttribute")) else { return };
         let set: unsafe extern "system" fn(HWND, *mut CompositionData) -> i32 = std::mem::transmute(f);

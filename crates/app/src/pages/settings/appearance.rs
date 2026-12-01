@@ -38,9 +38,11 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
         ui.end_row();
         // Shown as transparency (0% = solid), stored as opacity.
         row(ui, "Transparency", p, |ui| {
-            let mut transparency = 1.0 - s.opacity;
+            // Up to 90% (see `MIN_OPACITY`).
+            let most = 1.0 - procwatch_core::settings::MIN_OPACITY;
+            let mut transparency = (1.0 - s.opacity).min(most);
             let slider =
-                egui::Slider::new(&mut transparency, 0.0..=1.0).custom_formatter(|v, _| format!("{:.0}%", v * 100.0));
+                egui::Slider::new(&mut transparency, 0.0..=most).custom_formatter(|v, _| format!("{:.0}%", v * 100.0));
             let r = ui.add_enabled(s.backdrop != Backdrop::Off, slider);
             // A slider takes focus (then ←/→ move it) rather than a click.
             crate::widgets::access::focus(ui, r.rect, r.id, "Transparency");
