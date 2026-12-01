@@ -225,6 +225,12 @@ pub mod terminal {
         }
     }
 
+    // Like the real one, putting the terminal back on drop is the guard's job (nothing to undo
+    // here yet), so callers' `drop(guard)` reads the same on every system.
+    impl Drop for Guard {
+        fn drop(&mut self) {}
+    }
+
     pub fn size() -> (u16, u16) {
         (80, 25)
     }
