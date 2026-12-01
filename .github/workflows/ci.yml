@@ -1,0 +1,56 @@
+# Every push and pull request: formatting, lints and tests. Windows runs everything; Linux and
+# macOS prove the shared code builds there and run the tests that don't need Windows, so work on
+# one system can't quietly break another.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: formatting
+        run: cargo fmt --all --check
+      - name: lints
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: tests
+        run: cargo test --workspace --locked
+
+  other-systems:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+      # The window library links against the desktop's input and display libraries on Linux.
+      - name: system libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libxkbcommon-dev libwayland-dev libx11-dev
+      # Library, apps and tests; not the examples, which are Windows measuring tools.
+      - name: lints
+        run: cargo clippy --workspace --lib --bins --tests --locked -- -D warnings
+      # Core holds the data models and calculations every system shares.
+      - name: tests
+        run: cargo test --locked -p procwatch-core

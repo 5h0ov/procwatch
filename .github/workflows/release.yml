@@ -1,0 +1,112 @@
+# Pushing a version tag (v0.1.0) builds procwatch for Windows and publishes a GitHub release with
+# the installer and a portable zip. macOS and Linux join once those systems have readers.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  # Code signing through SignPath (free for open source). Off until these are set in the repo's
+  # secrets; until then releases are built and published unsigned, exactly as before.
+  SIGNPATH_ORGANIZATION_ID: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+  SIGNPATH_PROJECT: procwatch
+  SIGNPATH_POLICY: release-signing
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      # The tag is the release's name; the workspace version is what the exe reports. They must agree.
+      - name: version
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          crate=$(cargo metadata --no-deps --format-version 1 | python -c "import json,sys; print(next(p['version'] for p in json.load(sys.stdin)['packages'] if p['name']=='procwatch'))")
+          if [ "$tag" != "$crate" ]; then echo "tag v$tag doesn't match the workspace version $crate"; exit 1; fi
+          echo "VERSION=$tag" >> "$GITHUB_ENV"
+
+      - name: build
+        run: cargo build --release --locked -p procwatch -p procwatch-cli
+
+      # Signed before packaging, so the installer and the zip both carry signed exes. Only files
+      # this workflow built are submitted; SignPath checks they came from this repository's CI.
+      - name: exes to sign
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        id: unsigned-exes
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-exes
+          path: |
+            target/release/procwatch.exe
+            target/release/pw.exe
+      - name: sign exes
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.unsigned-exes.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: target/release
+
+      - name: portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $files = "target/release/procwatch.exe", "target/release/pw.exe", "LICENSE-MIT", "LICENSE-APACHE"
+          Compress-Archive -Path $files -DestinationPath "dist/procwatch-$env:VERSION-windows-x64-portable.zip"
+
+      # The installer engine is only needed here, on the build machine, never to build procwatch.
+      - name: installer
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $env:PROCWATCH_VERSION = $env:VERSION
+          $env:PROCWATCH_BUILD = (Resolve-Path target/release).Path
+          $env:PROCWATCH_DIST = (Resolve-Path dist).Path
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer/procwatch.iss
+
+      # The installer is what people download and run, so it's signed too (the signed copy
+      # replaces it in dist/, under the same name). Before the checksums, so they match it.
+      - name: installer to sign
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        id: unsigned-installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: dist/*-setup.exe
+      - name: sign installer
+        if: env.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ env.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ env.SIGNPATH_PROJECT }}
+          signing-policy-slug: ${{ env.SIGNPATH_POLICY }}
+          github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: dist
+
+      # So a download can be checked against what this workflow built: `certutil -hashfile <file> SHA256`.
+      - name: checksums
+        shell: bash
+        run: cd dist && sha256sum * > SHA256SUMS.txt
+
+      - name: publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* --title "procwatch $VERSION" --generate-notes \
+            $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)

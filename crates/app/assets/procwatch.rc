@@ -1,0 +1,2 @@
+// The exe's icon, shown by Explorer, the taskbar and the tray. Resource 1 = first icon.
+1 ICON "procwatch.ico"

@@ -1,0 +1,25 @@
+//! Platform-independent models and logic for procwatch.
+pub mod actions;
+pub mod apphistory;
+pub mod bench;
+pub mod collector;
+pub mod connections;
+pub mod diskscan;
+pub mod drivers;
+pub mod elevated;
+pub mod hardware;
+pub mod history;
+pub mod installed;
+pub mod model;
+pub mod power;
+pub mod rates;
+pub mod recorder;
+pub mod roles;
+pub mod services;
+pub mod settings;
+pub mod sort;
+pub mod source;
+pub mod startup;
+pub mod tree;
+pub mod users;
+pub mod view;

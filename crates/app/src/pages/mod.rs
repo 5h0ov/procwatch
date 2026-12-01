@@ -1,0 +1,15 @@
+pub mod apphistory;
+pub mod benchmark;
+pub mod connections;
+pub mod diskspace;
+pub mod drivers;
+pub mod hw;
+pub mod installed;
+pub mod overview;
+pub mod power;
+pub mod recorder;
+pub mod sensors;
+pub mod services;
+pub mod settings;
+pub mod startup;
+pub mod users;

@@ -1,0 +1,134 @@
+use super::{facts, fill_chart, series, small_charts, HwPane};
+use crate::format;
+use crate::theme::Palette;
+use crate::widgets::chart::fmt;
+use egui::{RichText, Ui};
+use procwatch_core::hardware::{Gpu, GpuKind};
+use procwatch_core::history::SystemHistory;
+use procwatch_core::model::Snapshot;
+
+fn find<'a>(id: &str, snap: &'a Snapshot) -> Option<&'a Gpu> {
+    snap.hardware.gpus.iter().find(|g| g.id == id)
+}
+
+pub fn header(id: &str, snap: &Snapshot) -> (String, String) {
+    let Some(g) = find(id, snap) else { return ("GPU".into(), String::new()) };
+    let kind = match g.kind {
+        GpuKind::Integrated => "Integrated",
+        GpuKind::Discrete => "Dedicated",
+        GpuKind::Npu => "NPU",
+        GpuKind::Other => "Adapter",
+    };
+    (g.label(), format!("{} · {kind}", g.name))
+}
+
+fn mem(used: Option<u64>, total: Option<u64>) -> String {
+    match (used, total) {
+        (Some(u), Some(t)) => format!("{} / {}", format::gigabytes(u), format::gigabytes(t)),
+        (Some(u), None) => format::gigabytes(u),
+        _ => format::DASH.into(),
+    }
+}
+
+pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHistory, p: Palette) {
+    let Some(g) = find(id, snap) else { return };
+    match pane {
+        HwPane::Facts => facts(
+            ui,
+            "gpu-facts",
+            &[
+                ("Utilisation", format::percent(g.busy_percent)),
+                ("Temperature", format::celsius(g.temp_c)),
+                ("Power", format::watts(g.power_w)),
+                ("Dedicated memory", mem(g.dedicated_used, g.dedicated_total)),
+                ("Shared memory", mem(g.shared_used, g.shared_total)),
+                ("Core clock", format::mhz(g.core_mhz)),
+                ("Memory clock", format::mhz(g.mem_mhz)),
+                ("Fan", g.fan_percent.map_or(format::DASH.into(), |f| format!("{f}%"))),
+                ("Driver", g.driver.clone().unwrap_or_else(|| format::DASH.into())),
+            ],
+            p,
+        ),
+        HwPane::Utilisation => fill_chart(
+            ui,
+            &format::percent(g.busy_percent),
+            series(h, &format!("gpu:{id}/busy")),
+            Some(100.0),
+            fmt::percent,
+            p,
+        ),
+        HwPane::Engines => {
+            let items: Vec<_> = g
+                .engines
+                .iter()
+                .map(|(name, pct)| (name.clone(), format::percent(Some(*pct)), series(h, &format!("gpu:{id}/{name}"))))
+                .collect();
+            small_charts(ui, &items, 100.0, fmt::percent, p);
+        }
+        HwPane::GpuMemory => fill_chart(
+            ui,
+            &mem(g.dedicated_used, g.dedicated_total),
+            series(h, &format!("gpu:{id}/dedicated")),
+            g.dedicated_total.map(|t| t as f32),
+            fmt::gigabytes,
+            p,
+        ),
+        HwPane::GpuTemp => fill_chart(
+            ui,
+            &format::celsius(g.temp_c),
+            series(h, &format!("gpu:{id}/temp")),
+            Some(100.0),
+            fmt::celsius,
+            p,
+        ),
+        HwPane::GpuProcesses => {
+            let mut users: Vec<_> = snap
+                .hardware
+                .per_process_gpu
+                .iter()
+                .filter(|x| x.gpu_id == g.id && (x.percent > 0.0 || x.dedicated > 0))
+                .collect();
+            users.sort_by(|a, b| b.percent.total_cmp(&a.percent).then(b.dedicated.cmp(&a.dedicated)));
+            let name_of = |pid| {
+                snap.processes.iter().find(|r| r.pid == pid).map_or_else(|| format!("PID {pid}"), |r| r.name.clone())
+            };
+            if users.is_empty() {
+                ui.label(RichText::new("No process is using this GPU right now.").color(p.muted));
+                return;
+            }
+            use crate::widgets::columns;
+            use egui_extras::Column;
+            // One key for every GPU's list: GPU ids can change between boots, and it's the same table.
+            const KEY: &str = "hw:gpu-processes";
+            // The 15 busiest, busiest first; other sorts reorder those 15 (or, by memory, pick the
+            // 15 biggest).
+            let sort = columns::sort(KEY, columns::SortState { col: 1, asc: false });
+            if sort.col == 2 {
+                users.sort_by(|a, b| columns::by(Some(a.dedicated), Some(b.dedicated), sort.asc));
+            }
+            users.truncate(15);
+            let mut rows: Vec<_> = users.into_iter().map(|u| (name_of(u.pid), u)).collect();
+            rows.sort_by(|(na, a), (nb, b)| match sort.col {
+                0 => columns::by(columns::text_key(na), columns::text_key(nb), sort.asc),
+                1 => columns::by(Some(a.percent), Some(b.percent), sort.asc),
+                _ => columns::by(Some(a.dedicated), Some(b.dedicated), sort.asc),
+            });
+            let cols = [
+                columns::Col::text("Process", Column::remainder().at_least(100.0).clip(true)),
+                columns::Col::num("GPU", Column::initial(64.0).at_least(52.0)),
+                columns::Col::num("Dedicated", Column::initial(90.0).at_least(70.0)),
+            ];
+            let cell = |ui: &mut Ui, r: usize, c: usize| {
+                let (name, u) = &rows[r];
+                let (t, color) = match c {
+                    0 => (name.clone(), p.text),
+                    1 => (format::percent(Some(u.percent)), p.text),
+                    _ => (format::bytes(Some(u.dedicated), false), p.muted),
+                };
+                columns::text(ui, RichText::new(t).color(color));
+            };
+            columns::Table::new(KEY, &cols).no_vscroll().show(ui, sort, p, rows.len(), cell, |_, _| {});
+        }
+        _ => {}
+    }
+}

@@ -1,0 +1,31 @@
+[package]
+name = "procwatch"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+homepage.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "A fast, calm task manager with exact numbers: memory, CPU, GPU and power per app"
+readme = "../../README.md"
+
+[dependencies]
+procwatch-core.workspace = true
+procwatch-platform.workspace = true
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.37"
+egui_extras = "0.37"
+egui_tiles = "0.18"
+raw-window-handle = "0.6"
+serde.workspace = true
+serde_json.workspace = true
+
+# Linux needs a windowing backend picked explicitly when eframe's defaults are off.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+
+# Windows: puts the app icon into the exe (build time only; uses the Windows SDK's resource compiler).
+[target.'cfg(windows)'.build-dependencies]
+embed-resource = "3"
