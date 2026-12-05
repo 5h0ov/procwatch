@@ -1,0 +1,50 @@
+# Changelog
+
+What changed in each release. Downloads are on the
+[Releases page](https://github.com/5h0ov/procwatch/releases).
+
+## Unreleased
+
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.1.1 (2026-12-02)
+
+### Fixed
+- Fewer requests to Windows about the window's look: only when it really changes (not on every
+  theme change or slider step), and never the blur call on Opaque. This was in response to a blue
+  screen on one PC (see Known issues).
+- Transparency stops at 90%: fully see-through was unusable.
+
+### Known issues
+- On one PC with an NVIDIA graphics card, procwatch was running when Windows crashed with a blue
+  screen (`KERNEL_MODE_HEAP_CORRUPTION`, 0x13A). It happened at different times, not only when
+  changing themes or transparency. The crash dump points at the NVIDIA driver (`nvlddmkm.sys`,
+  version 610.88), not at procwatch, which runs without kernel code of its own. The changes above
+  reduce what procwatch asks of the graphics driver, but they may not prevent it. If it happens
+  to you: update the graphics driver (a clean install), turn on Memory Integrity (Windows
+  Security → Device security → Core isolation), and please
+  [open an issue](https://github.com/5h0ov/procwatch/issues) with the dump file from
+  `C:\Windows\Minidump`.
+
+### Changed
+- Quieter builds: tidier project files, and the release build skips installing tools the build
+  machine already has.
+
+## 0.1.0 (2026-12-01)
+
+First public release.
+
+- **Processes:** grouped by app or flat, with program icons, readable labels
+  ("node.exe · Next.js dev"), search, sortable and reorderable columns, a Details panel with the
+  full command line, and Task Manager's actions (end task or tree, priority, efficiency mode,
+  dump file and more).
+- **Per-app numbers:** CPU, memory, disk, GPU, estimated power, and network (as administrator).
+- **Hardware pages:** CPU, memory, every GPU, disk, network adapter and battery, with live charts
+  on cards you can swap, move and resize.
+- **Tools:** Sensors, Power, Connections, Services, Startup apps, Users, Installed apps, Drivers,
+  Disk space, App history, Benchmark and Recorder.
+- **Comfort:** themes, blur and transparency, tray icon, start at sign-in, and an option to open
+  procwatch instead of Task Manager.
+- **Keyboard:** Tab through everything, shortcuts for every list, Alt shows key badges.
+- **pw in the terminal:** the same numbers, a live full-screen view (`pw tui`), and JSON output.
+- **Installer:** no administrator rights needed, updates in place, clean uninstall.

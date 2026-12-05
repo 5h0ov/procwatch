@@ -112,6 +112,7 @@ there.
 ## Documentation
 
 - [Getting started](docs/getting-started.md): download, install, update, uninstall
+- [Changelog](CHANGELOG.md): what changed in each release
 - [The process list](docs/processes.md)
 - [Hardware pages](docs/hardware.md)
 - [Tools](docs/tools.md)

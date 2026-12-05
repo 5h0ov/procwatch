@@ -66,6 +66,25 @@ Useful flags: `--open <page>` (start on a page), `--no-focus` (don't take focus)
 - **Comments say why**, in plain English. Every module starts with a `//!` line.
 - Run `cargo fmt` before committing.
 
+## Pull requests and the changelog
+
+- One change per pull request, with a short description of what and why. CI (format, lints,
+  tests on Windows, Linux and macOS) must pass.
+- Commit titles start with what they are: `feat:`, `fix:`, `docs:`, `chore:` (e.g.
+  `fix: battery page says "Fully charged" instead of "No data"`).
+- If people using procwatch would notice the change, add a line under **Unreleased** in
+  [CHANGELOG.md](CHANGELOG.md), in **Added**, **Changed** or **Fixed**, written for them (what
+  they'll see, not how the code changed). The first one replaces the "Nothing yet" line.
+
+## Releasing
+
+1. Rename **Unreleased** in CHANGELOG.md to the new version and date (`## 0.1.2 (2026-12-20)`),
+   and start a new **Unreleased** above it with the "Nothing yet" line.
+2. Bump `version` in the workspace `Cargo.toml` (and let `Cargo.lock` follow).
+3. Commit, push, and tag: `git tag v0.1.2 && git push origin v0.1.2`. The release workflow builds
+   the installer, the portable zip and the checksums, and publishes that version's changelog
+   section as the release notes.
+
 ## Docs
 
 - `docs/accuracy.md`: how each number is measured and checked.

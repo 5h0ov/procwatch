@@ -110,5 +110,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" dist/* --title "procwatch $VERSION" --generate-notes \
+          # The release notes are this version's section of CHANGELOG.md (from its heading to the
+          # next one), so what's written for people is what the release page shows.
+          awk -v v="## $VERSION " 'index($0, v) == 1 {on=1; next} /^## / {on=0} on' CHANGELOG.md > notes.md
+          if [ ! -s notes.md ]; then echo "CHANGELOG.md has no '## $VERSION' section"; exit 1; fi
+          gh release create "$GITHUB_REF_NAME" dist/* --title "procwatch $VERSION" --notes-file notes.md \
             $([[ "$GITHUB_REF_NAME" == *-* ]] && echo --prerelease)
