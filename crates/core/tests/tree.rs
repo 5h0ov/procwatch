@@ -28,6 +28,16 @@ fn orphan_becomes_root() {
     assert_eq!(t[0].row.pid, 5);
 }
 
+// The orphan's dead parent PID was reused by a newer, unrelated process (a game launcher landed
+// under a terminal that had taken its launcher-starter's PID): the newcomer isn't its parent.
+#[test]
+fn reused_parent_pid_is_not_a_parent() {
+    let game = ProcessRow { start_time: Some(1_000), ..row(5, Some(99), "launcher.exe", None) };
+    let newcomer = ProcessRow { start_time: Some(2_000), ..row(99, None, "conhost.exe", None) };
+    let t = build_tree(&[newcomer, game]);
+    assert_eq!(t.len(), 2, "both are roots");
+}
+
 // PID reuse can make two processes each other's parent; catches an endless loop (or both rows
 // lost) when building the tree.
 #[test]

@@ -44,7 +44,14 @@ pub fn build_tree(rows: &[ProcessRow]) -> Vec<TreeNode> {
     let mut is_root = vec![true; rows.len()];
     for (i, r) in rows.iter().enumerate() {
         if let Some(p) = r.parent {
-            if p != r.pid && index.contains_key(&p) && !reaches_self(rows, &index, i) {
+            // Windows keeps a process's parent PID after the parent exits, and reuses PIDs: a
+            // newer, unrelated process can hold that number now (a game's launcher showed up
+            // under a terminal that took its dead parent's PID). A real parent started first.
+            let real = index.get(&p).is_some_and(|&j| match (rows[j].start_time, r.start_time) {
+                (Some(parent), Some(child)) => parent <= child,
+                _ => true,
+            });
+            if p != r.pid && real && !reaches_self(rows, &index, i) {
                 children.entry(p).or_default().push(i);
                 is_root[i] = false;
             }
