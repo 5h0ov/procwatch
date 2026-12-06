@@ -7,6 +7,12 @@ What changed in each release. Downloads are on the
 
 _Nothing yet: changes since the last release are listed here until the next one._
 
+## 0.1.2 (2026-12-06)
+
+### Fixed
+- An app could appear inside an unrelated app's tree (a game under a terminal) when Windows had
+  reused the PID of the app's parent after that parent exited.
+
 ## 0.1.1 (2026-12-02)
 
 ### Fixed
