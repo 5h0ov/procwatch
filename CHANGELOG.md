@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.1.3 (2026-12-18)
+
 ### Added
 - Selected rows and chosen options fade while procwatch isn't the active window, so it's clear
   when keys like Delete won't reach it.
