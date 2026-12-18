@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+### Added
+- Selected rows and chosen options fade while procwatch isn't the active window, so it's clear
+  when keys like Delete won't reach it.
+
 ### Fixed
 - A network adapter that connects (Wi-Fi joining a network, a cable plugged in) gets its page at
   once, instead of up to 30 seconds later.

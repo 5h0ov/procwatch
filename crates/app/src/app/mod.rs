@@ -239,6 +239,7 @@ impl eframe::App for App {
         }
 
         let p = theme::current(ui, self.settings.accent);
+        theme::follow_focus(ui, p);
         let snap = debug::shown_only(self.collector.snapshot());
         let page_before = self.page.clone();
         if let Some(name) = &self.open {

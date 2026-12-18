@@ -170,7 +170,7 @@ fn visuals(p: Palette, dark: bool) -> Visuals {
     v.window_corner_radius = CornerRadius::same(6);
     v.override_text_color = Some(p.text);
     // Fills, not outlines: outlines look busy over a blurred or see-through background.
-    v.selection.bg_fill = p.accent.gamma_multiply(0.45);
+    v.selection.bg_fill = selection_fill(p, true);
     v.selection.stroke = Stroke::NONE;
     v.hyperlink_color = p.accent;
     for w in [
@@ -327,6 +327,22 @@ pub fn focus_ring(ctx: &egui::Context, p: Palette) {
     }
     let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("focus-ring")));
     painter.rect_stroke(rect, 6.0, Stroke::new(2.0, p.accent), egui::StrokeKind::Inside);
+}
+
+/// The selection fill (selected rows, chosen options): full while the window has focus, faded
+/// while it doesn't, so it's clear that keys (Delete, arrows) won't reach procwatch right now.
+pub fn selection_fill(p: Palette, focused: bool) -> Color32 {
+    p.accent.gamma_multiply(if focused { 0.45 } else { 0.2 })
+}
+
+/// Keeps the selection fill in step with window focus (see `selection_fill`). Call once a frame;
+/// changes the style only when focus changes.
+pub fn follow_focus(ui: &egui::Ui, p: Palette) {
+    let focused = ui.input(|i| i.viewport().focused.unwrap_or(true));
+    let want = selection_fill(p, focused);
+    if ui.visuals().selection.bg_fill != want {
+        ui.ctx().all_styles_mut(|s| s.visuals.selection.bg_fill = want);
+    }
 }
 
 /// An icon glyph and the font to draw it at `size`.
