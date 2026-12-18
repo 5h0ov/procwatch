@@ -24,6 +24,35 @@ pub struct NetReader {
     listed_at: Option<Instant>,
 }
 
+static CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// True once since the last call if Windows reported an interface change (connected,
+/// disconnected, address changed). Registers for the notification on first use; the callback
+/// only sets a flag, so it costs nothing between changes.
+fn changes_seen() -> bool {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::NetworkManagement::IpHelper::{
+        NotifyIpInterfaceChange, MIB_IPINTERFACE_ROW, MIB_NOTIFICATION_TYPE,
+    };
+    static REGISTERED: std::sync::Once = std::sync::Once::new();
+    unsafe extern "system" fn on_change(
+        _ctx: *const core::ffi::c_void,
+        _row: *const MIB_IPINTERFACE_ROW,
+        _t: MIB_NOTIFICATION_TYPE,
+    ) {
+        CHANGED.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    REGISTERED.call_once(|| {
+        let mut handle = HANDLE::default();
+        // SAFETY: a plain callback that lives for the process; the handle is never cancelled
+        // (the notification is wanted until procwatch exits).
+        unsafe {
+            let _ = NotifyIpInterfaceChange(AF_UNSPEC, Some(on_change), None, false, &mut handle);
+        }
+    });
+    CHANGED.swap(false, std::sync::atomic::Ordering::Relaxed)
+}
+
 fn utf16(s: &[u16]) -> String {
     let end = s.iter().position(|&c| c == 0).unwrap_or(s.len());
     String::from_utf16_lossy(&s[..end])
@@ -36,7 +65,11 @@ fn index_of(n: &Nic) -> u32 {
 impl NetReader {
     pub fn sample(&mut self) -> Vec<Nic> {
         let now = Instant::now();
-        if self.listed_at.is_none_or(|t| t.elapsed() >= RELIST) {
+        // An adapter that connects (Wi-Fi joining a network, a cable plugged in) would otherwise
+        // only appear at the next 30 s listing, which looked like a missing page. Windows tells us
+        // when any interface changes; then list again at once.
+        let changed = changes_seen();
+        if changed || self.listed_at.is_none_or(|t| t.elapsed() >= RELIST) {
             self.adapters = list();
             self.listed_at = Some(now);
         }

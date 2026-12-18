@@ -5,7 +5,9 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Fixed
+- A network adapter that connects (Wi-Fi joining a network, a cable plugged in) gets its page at
+  once, instead of up to 30 seconds later.
 
 ## 0.1.2 (2026-12-06)
 
