@@ -73,6 +73,9 @@ pub struct GpuReader {
     adapters: Vec<Adapter>,
     listed_at: Option<Instant>,
     counters: Option<Query>,
+    /// Set when a GPU comes or goes (a driver installing or updating removes and re-adds it), so
+    /// the list refreshes at once instead of at the next timed listing.
+    changed: super::devnotify::Watch,
 }
 
 // SAFETY: DXCore adapter objects are free-threaded COM objects; the reader is used by one thread.
@@ -93,12 +96,13 @@ impl GpuReader {
             r"\GPU Adapter Memory(*)\Dedicated Usage",
             r"\GPU Adapter Memory(*)\Shared Usage",
         ]);
-        Self { adapters: Vec::new(), listed_at: None, counters }
+        let changed = super::devnotify::Watch::new(super::devnotify::DISPLAY_ADAPTER);
+        Self { adapters: Vec::new(), listed_at: None, counters, changed }
     }
 
     /// GPUs, per-process use, and whether per-process use was actually read this tick.
     pub fn sample(&mut self) -> (Vec<Gpu>, Vec<ProcessGpu>, bool) {
-        if self.listed_at.is_none_or(|t| t.elapsed() >= REFRESH_ADAPTERS) {
+        if self.changed.take() || self.listed_at.is_none_or(|t| t.elapsed() >= REFRESH_ADAPTERS) {
             self.adapters = list_adapters();
             self.listed_at = Some(Instant::now());
         }

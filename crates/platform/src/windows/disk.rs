@@ -76,7 +76,7 @@ impl DiskReader {
         // (asking the drives for temperatures can take tens of ms); showing the window catches up at once.
         let (every_static, every_temp) =
             if crate::watched() { (REFRESH_STATIC, REFRESH_TEMP) } else { (REFRESH_STATIC * 4, REFRESH_TEMP * 12) };
-        let refresh = self.info_at.is_none_or(|t| t.elapsed() >= every_static);
+        let mut refresh = self.info_at.is_none_or(|t| t.elapsed() >= every_static);
         let fields = [READ, WRITE, IDLE, RESPONSE].into_iter();
         for (field, v) in fields.flat_map(|f| q.read(f).into_iter().map(move |x| (f, x))) {
             let (instance, value) = v;
@@ -93,6 +93,9 @@ impl DiskReader {
                 d.name = letters;
             }
         }
+        // The counters list a drive the moment it's plugged in; read its name and details then too,
+        // not at the next timed refresh (a USB drive showed up nameless for up to 30 s).
+        refresh |= disks.len() != self.info.len() || disks.keys().any(|n| !self.info.contains_key(n));
         if refresh {
             self.info = disks.keys().map(|&n| (n, static_info(n))).collect();
             self.placement = placement();

@@ -1,6 +1,7 @@
 mod clipboard;
 pub use clipboard::copy_text;
 mod details;
+mod devnotify;
 pub(crate) mod net_etw;
 mod process;
 mod system;

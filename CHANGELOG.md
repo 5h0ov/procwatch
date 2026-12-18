@@ -12,6 +12,8 @@ What changed in each release. Downloads are on the
 ### Fixed
 - A network adapter that connects (Wi-Fi joining a network, a cable plugged in) gets its page at
   once, instead of up to 30 seconds later.
+- The same for a disk that's plugged in (its name and details) and a GPU that comes back after a
+  driver installs or updates.
 
 ## 0.1.2 (2026-12-06)
 
