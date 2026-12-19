@@ -76,6 +76,9 @@ pub struct Gpu {
     pub shared_used: Option<u64>,
     pub shared_total: Option<u64>,
     pub temp_c: Option<f32>,
+    /// Switched off to save power (an idle laptop graphics card): readings like the temperature
+    /// aren't available, and pages say so instead of showing an old value.
+    pub powered_off: bool,
     pub power_w: Option<f32>,
     /// This GPU's idle draw, learned by the collector; power above it is credited to processes.
     pub idle_power_w: Option<f32>,

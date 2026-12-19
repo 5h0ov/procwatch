@@ -22,6 +22,16 @@ pub fn header(id: &str, snap: &Snapshot) -> (String, String) {
     (g.label(), format!("{} · {kind}", g.name))
 }
 
+/// "Off (saving power)" for a reading an idle, switched-off GPU can't give, instead of a dash or an
+/// old value.
+fn off_or(g: &Gpu, reading: String) -> String {
+    if g.powered_off {
+        "Off (saving power)".into()
+    } else {
+        reading
+    }
+}
+
 fn mem(used: Option<u64>, total: Option<u64>) -> String {
     match (used, total) {
         (Some(u), Some(t)) => format!("{} / {}", format::gigabytes(u), format::gigabytes(t)),
@@ -38,8 +48,8 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
             "gpu-facts",
             &[
                 ("Utilisation", format::percent(g.busy_percent)),
-                ("Temperature", format::celsius(g.temp_c)),
-                ("Power", format::watts(g.power_w)),
+                ("Temperature", off_or(g, format::celsius(g.temp_c))),
+                ("Power", off_or(g, format::watts(g.power_w))),
                 ("Dedicated memory", mem(g.dedicated_used, g.dedicated_total)),
                 ("Shared memory", mem(g.shared_used, g.shared_total)),
                 ("Core clock", format::mhz(g.core_mhz)),
@@ -75,7 +85,7 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
         ),
         HwPane::GpuTemp => fill_chart(
             ui,
-            &format::celsius(g.temp_c),
+            &off_or(g, format::celsius(g.temp_c)),
             series(h, &format!("gpu:{id}/temp")),
             Some(100.0),
             fmt::celsius,

@@ -44,6 +44,10 @@ impl NvmlReader {
         for i in 0..count {
             let Ok(d) = self.nvml.device_by_index(i) else { continue };
             let Some(g) = nvidia.pop() else { return };
+            // Switched off: asking would wake it (costing battery) just to read an idle card.
+            if g.powered_off {
+                continue;
+            }
             g.power_w = d.power_usage().ok().map(|mw| mw as f32 / 1000.0);
             g.core_mhz = d.clock_info(Clock::Graphics).ok();
             g.mem_mhz = d.clock_info(Clock::Memory).ok();

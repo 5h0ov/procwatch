@@ -102,6 +102,7 @@ mod disk;
 mod elevation;
 mod fans;
 mod gpu;
+mod gpu_power;
 mod icons;
 pub use icons::exe_icon;
 mod hardware;

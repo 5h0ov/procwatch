@@ -100,7 +100,9 @@ pub fn show(ui: &mut Ui, kind: CardKind, snap: &Snapshot, hist: &SystemHistory, 
         CardKind::Gpu(i) => match snap.hardware.gpus.iter().find(|g| g.index == i && g.kind != GpuKind::Npu) {
             Some(g) => {
                 let mut sub = g.name.clone();
-                if let Some(t) = g.temp_c {
+                if g.powered_off {
+                    sub = format!("{sub} · off");
+                } else if let Some(t) = g.temp_c {
                     sub = format!("{sub} · {}", format::celsius(Some(t)));
                 }
                 (format::percent(g.busy_percent), sub, device_series(hist, &format!("gpu:{}/busy", g.id)), 100.0)

@@ -67,6 +67,8 @@ struct Adapter {
     gpu: Gpu,
     dx: IDXCoreAdapter,
     temp_supported: bool,
+    /// Its device in Windows' device list, for its power state (see `gpu_power`).
+    device: Option<String>,
 }
 
 pub struct GpuReader {
@@ -179,7 +181,10 @@ impl GpuReader {
             }
         }
         for (a, g) in self.adapters.iter().zip(gpus.iter_mut()) {
-            if a.temp_supported {
+            // Switched off (idle laptop GPU): Windows would answer with the last temperature from
+            // before, so there's no reading rather than an old one.
+            g.powered_off = a.device.as_deref().and_then(super::gpu_power::is_on) == Some(false);
+            if a.temp_supported && !g.powered_off {
                 g.temp_c = adapter_temperature(&a.dx);
             }
         }
@@ -251,6 +256,8 @@ fn list_adapters() -> Vec<Adapter> {
             let driver = prop::<u64>(&a, DriverVersion)
                 .map(|v| format!("{}.{}.{}.{}", v >> 48, (v >> 32) & 0xffff, (v >> 16) & 0xffff, v & 0xffff));
             let temp_supported = unsafe { a.IsQueryStateSupported(STATE_TEMPERATURE) };
+            let device = prop::<DXCoreHardwareID>(&a, HardwareID)
+                .and_then(|h| super::gpu_power::device_for(h.vendorID, h.deviceID, h.subSysID));
             out.push(Adapter {
                 gpu: Gpu {
                     id,
@@ -263,6 +270,7 @@ fn list_adapters() -> Vec<Adapter> {
                 },
                 dx: a,
                 temp_supported,
+                device,
             });
         }
     }

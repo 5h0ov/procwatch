@@ -5,7 +5,11 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Fixed
+- A laptop's graphics card that has switched off to save power shows "Off (saving power)"
+  instead of the last temperature from before it slept (77 °C long after a game had closed).
+  procwatch also no longer asks NVIDIA's driver for power, clocks and fan while the card is off,
+  so it doesn't wake it.
 
 ## 0.1.3 (2026-12-18)
 
