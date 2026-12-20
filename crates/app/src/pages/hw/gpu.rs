@@ -43,10 +43,8 @@ fn mem(used: Option<u64>, total: Option<u64>) -> String {
 pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHistory, p: Palette) {
     let Some(g) = find(id, snap) else { return };
     match pane {
-        HwPane::Facts => facts(
-            ui,
-            "gpu-facts",
-            &[
+        HwPane::Facts => {
+            let mut rows = vec![
                 ("Utilisation", format::percent(g.busy_percent)),
                 ("Temperature", off_or(g, format::celsius(g.temp_c))),
                 ("Power", off_or(g, format::watts(g.power_w))),
@@ -54,11 +52,21 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
                 ("Shared memory", mem(g.shared_used, g.shared_total)),
                 ("Core clock", format::mhz(g.core_mhz)),
                 ("Memory clock", format::mhz(g.mem_mhz)),
-                ("Fan", g.fan_percent.map_or(format::DASH.into(), |f| format!("{f}%"))),
-                ("Driver", g.driver.clone().unwrap_or_else(|| format::DASH.into())),
-            ],
-            p,
-        ),
+            ];
+            // The card's own fan (desktop cards report it as a share of full speed). On a laptop the
+            // card has no fan of its own: the laptop's GPU fan reading is used instead, and with
+            // neither the row is left out rather than showing a dash that looked like no access.
+            let laptop_fan = (g.kind == procwatch_core::hardware::GpuKind::Discrete)
+                .then(|| snap.hardware.sensor(procwatch_core::hardware::FAN_GPU))
+                .flatten();
+            match (g.fan_percent, laptop_fan) {
+                (Some(f), _) => rows.push(("Fan", format!("{f}%"))),
+                (None, Some(rpm)) => rows.push(("Fan", format!("{} RPM", format::thousands(rpm.round() as u64)))),
+                (None, None) => {}
+            }
+            rows.push(("Driver", g.driver.clone().unwrap_or_else(|| format::DASH.into())));
+            facts(ui, "gpu-facts", &rows, p)
+        }
         HwPane::Utilisation => fill_chart(
             ui,
             &format::percent(g.busy_percent),
