@@ -6,7 +6,8 @@ use egui::{Color32, Pos2, Rect, Sense, Stroke, Ui, Vec2, ViewportCommand};
 pub const HEIGHT: f32 = 32.0;
 const BUTTON_W: f32 = 46.0;
 
-pub fn show(ui: &mut Ui, p: Palette) {
+/// Draws the title bar. True when the update button's "Update settings" was chosen (open Settings).
+pub fn show(ui: &mut Ui, p: Palette) -> bool {
     let ctx = ui.ctx().clone();
     let maximized = ctx.input(|i| i.viewport().maximized.unwrap_or(false));
     let bar = ui.max_rect();
@@ -58,6 +59,53 @@ pub fn show(ui: &mut Ui, p: Palette) {
         }
         r.on_hover_text(kind.tooltip());
     }
+    update_pill(ui, x, p)
+}
+
+/// The update button ending at `right`, while a newer version is waiting: "● Update available",
+/// "Downloading… 42%", "● Restart to update", "Update failed · retry". Drawn like the caption buttons
+/// beside it (full height, flat hover), with only the dot and the download's progress line in the
+/// accent colour. A click takes the next step; right-click offers What's new and Update settings.
+/// True when Update settings was chosen (open Settings).
+fn update_pill(ui: &mut Ui, right: f32, p: Palette) -> bool {
+    let Some(pill) = crate::updater::pill() else { return false };
+    let bar = ui.max_rect();
+    let galley = ui.painter().layout_no_wrap(pill.text.clone(), egui::FontId::proportional(12.5), p.text);
+    let (dot_r, gap, pad) = (3.0, 8.0, 14.0);
+    let dot_w = if pill.clickable { dot_r * 2.0 + gap } else { 0.0 };
+    let w = pad + dot_w + galley.size().x + pad;
+    let rect = Rect::from_min_size(Pos2::new(right - w, bar.top()), Vec2::new(w, HEIGHT));
+    let r = ui.interact(rect, ui.scope_id().with("update-pill"), Sense::CLICK);
+    if r.hovered() && pill.clickable {
+        ui.painter().rect_filled(rect, 0.0, p.hover);
+    }
+    let cy = rect.center().y;
+    if pill.clickable {
+        ui.painter().circle_filled(Pos2::new(rect.left() + pad + dot_r, cy), dot_r, p.accent);
+    }
+    ui.painter().galley(Pos2::new(rect.left() + pad + dot_w, cy - galley.size().y / 2.0), galley, p.text);
+    if let Some(f) = pill.progress {
+        let line = Rect::from_min_size(Pos2::new(rect.left(), rect.bottom() - 2.0), Vec2::new(rect.width() * f, 2.0));
+        ui.painter().rect_filled(line, 0.0, p.accent);
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    if r.clicked() && pill.clickable {
+        crate::updater::pill_clicked(ui.ctx());
+    }
+    let mut settings = false;
+    r.context_menu(|ui| {
+        if crate::widgets::access::button(ui, "What's new").clicked() {
+            crate::updater::whats_new();
+            ui.close();
+        }
+        if crate::widgets::access::button(ui, "Update settings").clicked() {
+            crate::updater::reveal();
+            settings = true;
+            ui.close();
+        }
+    });
+    r.on_hover_text(pill.tip);
+    settings
 }
 
 #[derive(Clone, Copy)]

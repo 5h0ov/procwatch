@@ -193,6 +193,8 @@ pub struct Settings {
     pub start_minimized: bool,
     /// The close button hides procwatch to the tray (it keeps collecting); Exit is in the tray menu.
     pub close_to_tray: bool,
+    /// Look for a newer release at start and every 6 hours (one request to GitHub).
+    pub check_updates: bool,
     /// The sidebar shows icons only (names appear on hover).
     pub sidebar_collapsed: bool,
     /// How `pw tui` was last left (owned by the CLI).
@@ -254,6 +256,7 @@ impl Default for Settings {
             start_with_os: false,
             start_minimized: true,
             close_to_tray: false,
+            check_updates: true,
             sidebar_collapsed: false,
             terminal: TerminalView::default(),
         }

@@ -451,6 +451,87 @@ pub mod speedtest {
     }
 }
 
+/// Updating procwatch: fetching files over HTTPS, checking them, and starting the installer.
+/// Elsewhere, `Unsupported` (the app then only points at the release page).
+pub mod update {
+    use procwatch_core::actions::ActionError;
+    use std::sync::atomic::AtomicU64;
+
+    /// How this copy of procwatch was installed, which decides how it can update.
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub enum Install {
+        /// By the installer: an update runs the new installer. `all_users`: installed for everyone
+        /// (the update asks for administrator permission).
+        Installer { all_users: bool },
+        /// Unpacked from the zip (or built from source): updating is a manual download.
+        Portable,
+    }
+
+    /// GETs an `https://` URL (at most `max` bytes); `progress` counts bytes received.
+    pub fn get(url: &str, max: u64, progress: &AtomicU64) -> Result<Vec<u8>, ActionError> {
+        #[cfg(windows)]
+        return crate::os::http::get(url, max, progress);
+        #[cfg(not(windows))]
+        {
+            let _ = (url, max, progress);
+            Err(ActionError::Unsupported)
+        }
+    }
+
+    pub fn sha256(data: &[u8]) -> Option<[u8; 32]> {
+        #[cfg(windows)]
+        return crate::os::http::sha256(data);
+        #[cfg(not(windows))]
+        {
+            let _ = data;
+            None
+        }
+    }
+
+    pub fn install() -> Install {
+        // Debug builds can act installed, to try the download in place (the final "Restart to
+        // update" then really runs the installer).
+        #[cfg(debug_assertions)]
+        if std::env::var_os("PROCWATCH_PRETEND_INSTALLED").is_some() {
+            return Install::Installer { all_users: false };
+        }
+        #[cfg(windows)]
+        {
+            let Ok(exe) = std::env::current_exe() else { return Install::Portable };
+            let Some(dir) = exe.parent() else { return Install::Portable };
+            // The installer leaves its uninstaller beside the exe; the zip has none.
+            if !dir.join("unins000.exe").is_file() {
+                return Install::Portable;
+            }
+            let under = |var: &str| {
+                std::env::var_os(var).is_some_and(|pf| {
+                    dir.to_string_lossy().to_lowercase().starts_with(&pf.to_string_lossy().to_lowercase())
+                })
+            };
+            Install::Installer { all_users: under("ProgramFiles") || under("ProgramFiles(x86)") }
+        }
+        #[cfg(not(windows))]
+        Install::Portable
+    }
+
+    /// Starts a downloaded installer silently, with normal rights (it asks for administrator
+    /// permission itself for an all-users install). It asks the running procwatch to quit, replaces
+    /// the files and starts the new version.
+    pub fn run_installer(path: &std::path::Path, all_users: bool) -> Result<(), ActionError> {
+        #[cfg(windows)]
+        {
+            let scope = if all_users { "/ALLUSERS" } else { "/CURRENTUSER" };
+            let args = format!("/SILENT /SUPPRESSMSGBOXES /NORESTART {scope}");
+            crate::os::shell_open_unelevated(&path.to_string_lossy(), &args)
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = (path, all_users);
+            Err(ActionError::Unsupported)
+        }
+    }
+}
+
 /// Now in local time, "YYYY-MM-DD HH:MM".
 pub fn local_datetime() -> String {
     os::local_datetime()

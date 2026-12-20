@@ -263,7 +263,11 @@ impl eframe::App for App {
                 .resizable(false)
                 .exact_size(crate::title_bar::HEIGHT)
                 .frame(egui::Frame::NONE.fill(p.sidebar))
-                .show(ui, |ui| crate::title_bar::show(ui, p));
+                .show(ui, |ui| {
+                    if crate::title_bar::show(ui, p) {
+                        self.page = Page::Settings;
+                    }
+                });
         }
         egui::Panel::left("sidebar")
             .show_separator_line(false)
@@ -299,6 +303,7 @@ impl eframe::App for App {
                 self.show_page(ui, &snap, p);
             }
         });
+        crate::updater::tick(ui.ctx(), self.settings.check_updates);
         // The dialog's "Don't ask again" changes the setting; save it right away.
         self.actions.ask_end = self.settings.confirm_end_task;
         self.actions.show(ui.ctx(), p);

@@ -37,6 +37,11 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) {
         grid(ui, "taskmgr", |ui| row(ui, "Replace Task Manager", p, |ui| task_manager(ui, p)));
     }
 
+    section(ui, "Updates", p);
+    grid(ui, "updates", |ui| {
+        row(ui, "New versions", p, |ui| crate::updater::settings_row(ui, &mut s.check_updates, p))
+    });
+
     section(ui, "Ending tasks", p);
     grid(ui, "endtask", |ui| {
         row(ui, "Confirm", p, |ui| {

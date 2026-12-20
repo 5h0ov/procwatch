@@ -86,6 +86,7 @@ pub fn uncached_io(opts: &mut std::fs::OpenOptions, access: procwatch_core::benc
 }
 mod drivers;
 mod files;
+pub mod http;
 mod installed;
 mod registry;
 pub mod snap;

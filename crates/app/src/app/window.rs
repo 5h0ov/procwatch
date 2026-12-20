@@ -154,5 +154,8 @@ pub(super) fn tray_tip(s: &procwatch_core::model::Snapshot) -> String {
     if s.power.package_w.is_some() {
         tip += &format!("\nCPU power {}", format::watts(s.power.package_w));
     }
+    if let Some(line) = crate::updater::tray_line() {
+        tip += &format!("\n{line}");
+    }
     tip
 }

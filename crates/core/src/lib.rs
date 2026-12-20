@@ -21,5 +21,6 @@ pub mod sort;
 pub mod source;
 pub mod startup;
 pub mod tree;
+pub mod update;
 pub mod users;
 pub mod view;

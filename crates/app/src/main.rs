@@ -10,6 +10,7 @@ mod pages;
 mod sidebar;
 mod theme;
 mod title_bar;
+mod updater;
 mod widgets;
 
 /// "procwatch", or "procwatch (Administrator)" when running elevated, as Windows' own tools say.
