@@ -15,3 +15,4 @@ pub mod scroll;
 pub mod search;
 pub mod text;
 pub mod tip;
+pub mod undo;

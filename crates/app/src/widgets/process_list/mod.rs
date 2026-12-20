@@ -47,6 +47,8 @@ pub struct ProcessList {
     hovering: bool,
     /// Rebuilt only when the snapshot or a view option changes, not every frame.
     cache: Option<cache::Cache>,
+    /// Column sets before each change, for Ctrl+Z / Ctrl+Y.
+    column_history: crate::widgets::undo::History<Vec<Column>>,
 }
 
 impl ProcessList {
@@ -176,7 +178,10 @@ impl ProcessList {
                                 if r.clicked() {
                                     new_sort = Some(columns::next_sort(s.sort, k));
                                 }
-                                r.context_menu(|ui| columns::column_picker(ui, &mut new_columns, &cols, p));
+                                // Stays open while ticking columns; a click outside closes it.
+                                egui::Popup::context_menu(&r)
+                                    .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+                                    .show(|ui| columns::column_picker(ui, &mut new_columns, &cols, p));
                             });
                         }
                     })
@@ -249,6 +254,12 @@ impl ProcessList {
         }
         if let Some(mut c) = new_columns {
             c.extend(hidden);
+            if c != s.columns {
+                self.column_history.push(std::mem::replace(&mut s.columns, c));
+            }
+        }
+        // Ctrl+Z / Ctrl+Y undo and redo column changes (shown, hidden, reordered).
+        if let Some(c) = self.column_history.shortcuts(ui, list_id.with("columns"), || s.columns.clone()) {
             s.columns = c;
         }
         action

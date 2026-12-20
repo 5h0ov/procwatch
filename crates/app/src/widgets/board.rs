@@ -28,9 +28,8 @@ pub enum Frame {
 pub struct Board<P> {
     tree: Tree<P>,
     changed_at: Option<Instant>,
-    /// Layouts before each move or resize, for Ctrl+Z; and the ones undone, for Ctrl+Y.
-    undo: Vec<Tree<P>>,
-    redo: Vec<Tree<P>>,
+    /// Layouts before each move or resize, for Ctrl+Z / Ctrl+Y.
+    history: crate::widgets::undo::History<Tree<P>>,
     /// The layout as it was when the current drag started (one gesture = one undo step).
     before_gesture: Option<Tree<P>>,
     /// The layout after the last finished gesture.
@@ -50,9 +49,6 @@ pub struct Board<P> {
 /// How long the drop highlight takes to glide to a new target or fade (seconds).
 const ANIM: f32 = 0.12;
 
-/// Undo steps kept per board.
-const UNDO_DEPTH: usize = 50;
-
 impl<P: Clone + PartialEq + Serialize + DeserializeOwned> Board<P> {
     /// Loads a saved layout, or `default()` if there is none, it can't be read, or `valid` rejects it.
     pub fn load(json: Option<&str>, default: impl FnOnce() -> Tree<P>, valid: impl Fn(&Tree<P>) -> bool) -> Self {
@@ -68,8 +64,7 @@ impl<P: Clone + PartialEq + Serialize + DeserializeOwned> Board<P> {
             settled: tree.clone(),
             tree,
             changed_at: None,
-            undo: Vec::new(),
-            redo: Vec::new(),
+            history: Default::default(),
             before_gesture: None,
             dragging: None,
             cancelled: false,
@@ -412,42 +407,28 @@ impl<P: Clone + PartialEq + Serialize + DeserializeOwned> Board<P> {
     }
 
     fn push_undo(&mut self, t: Tree<P>) {
-        self.undo.push(t);
-        if self.undo.len() > UNDO_DEPTH {
-            self.undo.remove(0);
-        }
-        self.redo.clear();
+        self.history.push(t);
     }
 
-    /// Ctrl+Z undoes the last move or resize; Ctrl+Y (or Ctrl+Shift+Z) redoes it. Not while a text
-    /// box has the keyboard, where those keys undo typing instead.
+    /// Ctrl+Z undoes the last move or resize; Ctrl+Y (or Ctrl+Shift+Z) redoes it.
     fn shortcuts(&mut self, ui: &Ui) {
-        use egui::{Key, Modifiers};
-        if ui.ctx().egui_wants_keyboard_input() {
-            return;
-        }
-        // Shift first: plain Ctrl+Z would also match Ctrl+Shift+Z.
-        let redo = ui.input_mut(|i| {
-            i.consume_key(Modifiers::COMMAND | Modifiers::SHIFT, Key::Z) || i.consume_key(Modifiers::COMMAND, Key::Y)
-        });
-        let undo = !redo && ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::Z));
-        if undo || redo {
-            self.step(undo);
+        let id = ui.scope_id().with("board-history");
+        if let Some(t) = self.history.shortcuts(ui, id, || self.tree.clone()) {
+            self.restore(t);
         }
     }
 
-    /// One undo (or redo) step, if there is one.
+    /// Shows a layout from the history.
+    fn restore(&mut self, t: Tree<P>) {
+        self.tree = t;
+        self.settled = self.tree.clone();
+        self.changed_at = Some(Instant::now());
+    }
+
+    #[cfg(test)]
     fn step(&mut self, undo: bool) {
-        let t = if undo { self.undo.pop() } else { self.redo.pop() };
-        if let Some(t) = t {
-            let now = std::mem::replace(&mut self.tree, t);
-            if undo {
-                self.redo.push(now)
-            } else {
-                self.undo.push(now)
-            }
-            self.settled = self.tree.clone();
-            self.changed_at = Some(Instant::now());
+        if let Some(t) = self.history.step(undo, self.tree.clone()) {
+            self.restore(t);
         }
     }
 
@@ -693,7 +674,7 @@ mod undo_tests {
         swap(&mut b);
         b.track(true, false, true); // the drop: changed on the release frame
         let moved = b.tree.clone();
-        assert_eq!(b.undo.len(), 1);
+        assert_eq!(b.history.lens().0, 1);
         b.step(true);
         assert_eq!(b.tree, original);
         b.step(false);
@@ -706,7 +687,7 @@ mod undo_tests {
         let mut b = board();
         swap(&mut b);
         b.track(true, false, false);
-        assert!(b.undo.is_empty());
+        assert_eq!(b.history.lens().0, 0);
     }
 
     // Moving tile ids between containers would carry each card's size with it and leave the
@@ -733,7 +714,7 @@ mod undo_tests {
                 assert_eq!(Some(&Tile::Container(c.clone())), b.tree.tiles.get(*tid));
             }
         }
-        assert_eq!(b.undo.len(), 1);
+        assert_eq!(b.history.lens().0, 1);
         b.step(true);
         assert_eq!(b.tree, original);
         assert!(!b.swap(one, one), "dropping a card on itself does nothing");
@@ -755,7 +736,7 @@ mod undo_tests {
         let original = b.tree.clone();
         b.insert(id(&b, 3), Some(row1), 0);
         b.insert(id(&b, 4), Some(row1), 3);
-        assert_eq!(b.undo.len(), 2);
+        assert_eq!(b.history.lens().0, 2);
         let root = b.tree.root.unwrap();
         for (_, t) in b.tree.tiles.iter() {
             if let Tile::Container(Container::Linear(l)) = t {
