@@ -171,7 +171,9 @@ fn visuals(p: Palette, dark: bool) -> Visuals {
     v.override_text_color = Some(p.text);
     // Fills, not outlines: outlines look busy over a blurred or see-through background.
     v.selection.bg_fill = selection_fill(p, true);
-    v.selection.stroke = Stroke::NONE;
+    // No outline (zero width), but the colour stays: selected text in a text box is drawn in it,
+    // and with `Stroke::NONE` (transparent) the selected text vanished.
+    v.selection.stroke = Stroke::new(0.0, p.text);
     v.hyperlink_color = p.accent;
     for w in [
         &mut v.widgets.noninteractive,
