@@ -5,11 +5,34 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.1.4 (2026-12-21)
+
+### Added
+- Updates from inside procwatch. When a new version is out, "Update available" shows in the
+  title bar (and a line in the tray tip). Click it to download (the installer is checked
+  against the release's checksums), then click "Restart to update": procwatch closes and opens
+  again on the new version. Nothing downloads or installs until you click. It checks GitHub at
+  start and every 6 hours while open; Settings → System → Updates turns that off or checks now.
+  A copy from the zip opens the download page instead. Updating to 0.1.4 itself is still by
+  hand (earlier versions can't update themselves); from here on, procwatch does it.
+- Ctrl+Z / Ctrl+Y undo and redo column changes in the process list (shown, hidden or moved).
+  With cards and columns on the same page, Ctrl+Z undoes whichever change came last.
+
+### Changed
+- The process list's column menu stays open while you tick columns; a click outside closes it.
+
 ### Fixed
+- Selected text in a search box was invisible (the highlight hid it); it now shows.
+- Ctrl+Z after moving a card works straight away; it used to do nothing until you clicked in
+  the window again.
 - A laptop's graphics card that has switched off to save power shows "Off (saving power)"
   instead of the last temperature from before it slept (77 °C long after a game had closed).
   procwatch also no longer asks NVIDIA's driver for power, clocks and fan while the card is off,
   so it doesn't wake it.
+- On a laptop, the GPU page's Fan row shows the laptop's GPU fan speed (where it can be read)
+  instead of a dash; with no reading at all the row is left out.
 
 ## 0.1.3 (2026-12-18)
 
