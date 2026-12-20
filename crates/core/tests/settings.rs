@@ -1,11 +1,36 @@
 use procwatch_core::settings::{load, save, Column, Settings, Theme};
 use std::fs;
 
-fn tmp(name: &str) -> std::path::PathBuf {
+/// A settings path in its own temporary folder, deleted when the test ends (each run used to leave
+/// its folders in the user's Temp for good).
+struct Tmp(std::path::PathBuf);
+
+impl std::ops::Deref for Tmp {
+    type Target = std::path::PathBuf;
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
+}
+
+impl AsRef<std::path::Path> for Tmp {
+    fn as_ref(&self) -> &std::path::Path {
+        &self.0
+    }
+}
+
+impl Drop for Tmp {
+    fn drop(&mut self) {
+        if let Some(d) = self.0.parent() {
+            let _ = fs::remove_dir_all(d);
+        }
+    }
+}
+
+fn tmp(name: &str) -> Tmp {
     let d = std::env::temp_dir().join(format!("procwatch-test-{name}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&d);
     fs::create_dir_all(&d).unwrap();
-    d.join("settings.toml")
+    Tmp(d.join("settings.toml"))
 }
 
 // Catches a field that saves but doesn't load back (renamed key, serde attribute slip).
