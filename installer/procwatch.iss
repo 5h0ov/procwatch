@@ -48,8 +48,10 @@ RestartApplications=no
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription: "Shortcuts:"; Flags: unchecked
 Name: "path"; Description: "Add pw (procwatch in the terminal) to PATH"; GroupDescription: "Shortcuts:"
-Name: "autostart"; Description: "Start procwatch when I sign in"; GroupDescription: "Options (also in Settings):"; Flags: unchecked
-Name: "admin"; Description: "Always start as administrator (shows per-app network and fan speeds; asks permission each start)"; GroupDescription: "Options (also in Settings):"; Flags: unchecked
+; Only on a first install: on an update procwatch's own Settings already hold these, and boxes that
+; don't show them would look like they reset them.
+Name: "autostart"; Description: "Start procwatch when I sign in"; GroupDescription: "Options (also in Settings):"; Flags: unchecked; Check: not IsUpdate
+Name: "admin"; Description: "Always start as administrator (shows per-app network and fan speeds; asks permission each start)"; GroupDescription: "Options (also in Settings):"; Flags: unchecked; Check: not IsUpdate
 
 [Files]
 Source: "{#BuildDir}\procwatch.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -76,6 +78,15 @@ begin
   Exe := ExpandConstant('{app}\procwatch.exe');
   if FileExists(Exe) then
     WasRunning := Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
+end;
+
+// procwatch is already installed (for this user or for everyone): this run is an update.
+function IsUpdate: Boolean;
+var
+  Key: String;
+begin
+  Key := 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{3B9B4F0C-8E3A-4C61-9D5B-6A2E7F1C0D84}_is1';
+  Result := RegKeyExists(HKCU, Key) or RegKeyExists(HKLM, Key);
 end;
 
 function ReopenAfter: Boolean;

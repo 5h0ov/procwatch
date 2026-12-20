@@ -5,7 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Changed
+- Installing over an existing procwatch no longer shows the "Start when I sign in" and "Always
+  start as administrator" boxes: procwatch's Settings already hold those, and unticked boxes
+  looked like they would reset them (they never did).
 
 ## 0.1.4 (2026-12-21)
 
