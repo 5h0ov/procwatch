@@ -5,10 +5,20 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.1.5 (2026-12-22)
+
 ### Changed
 - Installing over an existing procwatch no longer shows the "Start when I sign in" and "Always
   start as administrator" boxes: procwatch's Settings already hold those, and unticked boxes
   looked like they would reset them (they never did).
+- An app's row in the process list shows the whole app's numbers whether it's open or closed
+  (it used to drop to its own small share when opened).
+
+### Fixed
+- Disk read and Disk write on an app's row now include all its processes; they showed only
+  the first one (often 0 B/s for a game whose work happens in a helper process).
 
 ## 0.1.4 (2026-12-21)
 
