@@ -25,8 +25,9 @@ pub(super) fn cell(
     toggle: &mut Option<Pid>,
 ) {
     let n = r.node;
-    // Collapsed parents show their whole subtree; expanded ones show only their own numbers.
-    let use_totals = r.has_children && !r.expanded;
+    // A row with processes under it always shows the whole group (open or closed), as Task
+    // Manager does; each process below shows its own share.
+    let use_totals = r.has_children;
     let mem = if use_totals { n.totals.private_bytes } else { n.row.private_bytes };
     let cpu = if use_totals { n.totals.cpu_percent } else { n.row.cpu_percent };
     let pow = if use_totals { n.totals.power_watts } else { n.row.power_watts };
@@ -54,8 +55,12 @@ pub(super) fn cell(
         Column::PagedPool => num(ui, bytes(n.row.paged_pool), 0.0, p),
         Column::NonPagedPool => num(ui, bytes(n.row.nonpaged_pool), 0.0, p),
         Column::PageFaults => num(ui, format::count(n.row.page_faults), 0.0, p),
-        Column::DiskRead => num(ui, format::rate(n.row.disk_read_bps), 0.0, p),
-        Column::DiskWrite => num(ui, format::rate(n.row.disk_write_bps), 0.0, p),
+        Column::DiskRead => {
+            num(ui, format::rate(if use_totals { n.totals.disk_read_bps } else { n.row.disk_read_bps }), 0.0, p)
+        }
+        Column::DiskWrite => {
+            num(ui, format::rate(if use_totals { n.totals.disk_write_bps } else { n.row.disk_write_bps }), 0.0, p)
+        }
         Column::IoReads => num(ui, format::count(n.row.read_ops), 0.0, p),
         Column::IoWrites => num(ui, format::count(n.row.write_ops), 0.0, p),
         Column::BasePriority => text(ui, n.row.base_priority.map(priority_name), p),

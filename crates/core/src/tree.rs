@@ -8,6 +8,8 @@ pub struct Totals {
     pub cpu_percent: Option<f32>,
     pub power_watts: Option<f32>,
     pub disk_bps: Option<f64>,
+    pub disk_read_bps: Option<f64>,
+    pub disk_write_bps: Option<f64>,
     /// Summed across the group and capped at 100%.
     pub gpu_percent: Option<f32>,
     pub gpu_dedicated: Option<u64>,
@@ -108,6 +110,8 @@ fn compute_totals(node: &TreeNode) -> Totals {
         cpu_percent: node.row.cpu_percent,
         power_watts: node.row.power_watts,
         disk_bps: node.row.disk_bps,
+        disk_read_bps: node.row.disk_read_bps,
+        disk_write_bps: node.row.disk_write_bps,
         gpu_percent: node.row.gpu_percent,
         gpu_dedicated: node.row.gpu_dedicated,
         net_bps: node.row.net_bps,
@@ -119,6 +123,8 @@ fn compute_totals(node: &TreeNode) -> Totals {
         t.cpu_percent = add(t.cpu_percent, c.totals.cpu_percent);
         t.power_watts = add(t.power_watts, c.totals.power_watts);
         t.disk_bps = add(t.disk_bps, c.totals.disk_bps);
+        t.disk_read_bps = add(t.disk_read_bps, c.totals.disk_read_bps);
+        t.disk_write_bps = add(t.disk_write_bps, c.totals.disk_write_bps);
         t.gpu_percent = add(t.gpu_percent, c.totals.gpu_percent).map(|g| g.min(100.0));
         t.gpu_dedicated = add(t.gpu_dedicated, c.totals.gpu_dedicated);
         t.net_bps = add(t.net_bps, c.totals.net_bps);

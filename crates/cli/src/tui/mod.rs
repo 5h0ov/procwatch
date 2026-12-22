@@ -749,6 +749,8 @@ fn leaf(row: ProcessRow) -> TreeNode {
         cpu_percent: row.cpu_percent,
         power_watts: row.power_watts,
         disk_bps: row.disk_bps,
+        disk_read_bps: row.disk_read_bps,
+        disk_write_bps: row.disk_write_bps,
         gpu_percent: row.gpu_percent,
         gpu_dedicated: row.gpu_dedicated,
         net_bps: row.net_bps,
