@@ -113,3 +113,22 @@ fn sorts_by_text_and_count_columns() {
     s.sort(&mut t, SortKey::User, SortDir::Asc, false);
     assert_eq!(pids(&t), vec![2, 1]);
 }
+
+// The hold while the pointer is over the list applied inside closed apps too, so opening one
+// showed its processes in the order from when the hold began, not the current sort.
+#[test]
+fn hold_skips_children_of_closed_rows() {
+    let tree =
+        |a: f32, b: f32| build_tree(&[row(1, None, Some(0.0)), row(2, Some(1), Some(a)), row(3, Some(1), Some(b))]);
+    let mut s = StableSorter::new();
+    let mut t = tree(1.0, 2.0);
+    s.sort(&mut t, SortKey::Cpu, SortDir::Desc, false); // children 3,2
+    let closed = std::collections::HashSet::new();
+    let mut t = tree(9.0, 2.0);
+    s.sort_visible(&mut t, SortKey::Cpu, SortDir::Desc, true, Some(&closed));
+    assert_eq!(pids(&t[0].children), vec![2, 3], "closed: sorted now");
+    let open = std::collections::HashSet::from([1]);
+    let mut t = tree(1.0, 9.0);
+    s.sort_visible(&mut t, SortKey::Cpu, SortDir::Desc, true, Some(&open));
+    assert_eq!(pids(&t[0].children), vec![2, 3], "open: held");
+}

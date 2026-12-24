@@ -33,7 +33,8 @@ impl ProcessList {
         // Clicking a header while hovering must still re-sort; only data updates are held.
         let sort_changed =
             self.cache.as_ref().is_none_or(|c| (c.key.2, c.key.3, c.key.1) != (s.sort.0, s.sort.1, s.group_by_app));
-        self.sorter.sort(&mut nodes, s.sort.0, s.sort.1, self.hovering && !sort_changed);
+        let held = self.hovering && !sort_changed;
+        self.sorter.sort_visible(&mut nodes, s.sort.0, s.sort.1, held, Some(&self.expanded));
         let found = search(&nodes, &self.search);
         let (nodes, matched) = (found.nodes, found.matched);
         let mut max = [0f64; 5];

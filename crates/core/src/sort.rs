@@ -63,8 +63,22 @@ impl StableSorter {
 
     /// Sorts siblings at every level. Parents are compared by their subtree totals.
     pub fn sort(&mut self, nodes: &mut [TreeNode], key: SortKey, dir: SortDir, frozen: bool) {
+        self.sort_visible(nodes, key, dir, frozen, None);
+    }
+
+    /// Like `sort`, but the hold applies only to rows on screen: the top level and the children
+    /// of rows in `open`. Rows inside a closed row are sorted normally, so opening it shows them
+    /// in the current order, not the one from when the hold began.
+    pub fn sort_visible(
+        &mut self,
+        nodes: &mut [TreeNode],
+        key: SortKey,
+        dir: SortDir,
+        frozen: bool,
+        open: Option<&std::collections::HashSet<Pid>>,
+    ) {
         let mut next = HashMap::with_capacity(self.previous.len());
-        self.sort_level(nodes, key, dir, frozen, &mut next);
+        self.sort_level(nodes, key, dir, frozen, open, &mut next);
         self.previous = next;
     }
 
@@ -74,6 +88,7 @@ impl StableSorter {
         key: SortKey,
         dir: SortDir,
         frozen: bool,
+        open: Option<&std::collections::HashSet<Pid>>,
         next: &mut HashMap<Pid, usize>,
     ) {
         let prev = |n: &TreeNode| self.previous.get(&n.row.pid).copied().unwrap_or(usize::MAX);
@@ -88,7 +103,8 @@ impl StableSorter {
         }
         for (i, n) in nodes.iter_mut().enumerate() {
             next.insert(n.row.pid, i);
-            self.sort_level(&mut n.children, key, dir, frozen, next);
+            let shown = open.is_none_or(|o| o.contains(&n.row.pid));
+            self.sort_level(&mut n.children, key, dir, frozen && shown, open, next);
         }
     }
 }
