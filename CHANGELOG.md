@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.1.6 (2026-12-24)
+
 ### Added
 - Select several rows like in Windows: Ctrl+click adds or removes a row, Shift+click selects a
   range, Shift+arrows extend it, Ctrl+A selects all. The right-click menu and keys then act on
