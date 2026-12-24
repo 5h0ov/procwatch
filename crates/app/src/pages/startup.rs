@@ -137,8 +137,10 @@ impl StartupPage {
     ) {
         use crate::widgets::columns;
         use egui_extras::Column;
-        // Set from a cell (the checkbox) and from the row's menu, so shared through a Cell.
-        let toggle: std::cell::Cell<Option<StartupItem>> = std::cell::Cell::new(None);
+        // Items to switch, set from a cell (the checkbox), the row's menu and Space, so shared
+        // through a RefCell.
+        let toggle: std::cell::RefCell<Vec<StartupItem>> = Default::default();
+        let id = |r: usize| egui::Id::unique((&rows[r].name, &rows[r].command));
         let working = |s: &StartupItem| busy.iter().any(|b| b.0 == s.place.id && b.1 == s.name);
         let cols = [
             columns::Col::text("Starts", Column::initial(90.0).at_least(80.0)).asc_first(false),
@@ -166,7 +168,7 @@ impl StartupPage {
                         .on_hover_text(format!("{tip}\nSpace toggles the selected row"))
                         .clicked()
                     {
-                        toggle.set(Some(s.clone()));
+                        toggle.borrow_mut().push(s.clone());
                     }
                     return;
                 }
@@ -181,11 +183,32 @@ impl StartupPage {
         // No row tooltip: a cut-off command shows in full when hovered (see columns::table).
         let on_row = |r: usize, resp: egui::Response| {
             let s = rows[r];
+            let targets: Vec<&StartupItem> =
+                columns::targets(&resp.ctx, "startup", r, rows.len(), &id).into_iter().map(|i| rows[i]).collect();
+            let many = targets.len() > 1;
             crate::widgets::keys::row_menu(&resp, |ui| {
+                if many {
+                    ui.label(RichText::new(format!("{} apps selected", targets.len())).weak());
+                    ui.separator();
+                    // Enable switches on the disabled ones, Disable switches off the enabled ones.
+                    for (enabled, verb) in [(false, "Enable"), (true, "Disable")] {
+                        let these: Vec<&StartupItem> =
+                            targets.iter().copied().filter(|t| t.enabled == enabled && !working(t)).collect();
+                        if !these.is_empty()
+                            && crate::widgets::access::button(ui, &format!("{verb} ({})", these.len())).clicked()
+                        {
+                            toggle.borrow_mut().extend(these.into_iter().cloned());
+                        }
+                    }
+                    ui.separator();
+                    let cmds = targets.iter().map(|t| t.command.as_str()).collect::<Vec<_>>().join("\n");
+                    crate::widgets::menu::copy_menu(ui, &[("Commands", cmds)]);
+                    return;
+                }
                 if !working(s)
                     && crate::widgets::access::button(ui, if s.enabled { "Disable" } else { "Enable" }).clicked()
                 {
-                    toggle.set(Some(s.clone()));
+                    toggle.borrow_mut().push(s.clone());
                 }
                 ui.separator();
                 let control = procwatch_platform::process_control();
@@ -204,10 +227,13 @@ impl StartupPage {
                 crate::widgets::menu::copy_menu(ui, &[("Command", s.command.clone())]);
             });
         };
-        let id = |r: usize| egui::Id::unique((&rows[r].name, &rows[r].command));
+        // Space switches every selected row (each flips).
+        let ctx = ui.ctx().clone();
         let space = |r: usize| {
-            if !working(rows[r]) {
-                toggle.set(Some(rows[r].clone()));
+            for i in columns::targets(&ctx, "startup", r, rows.len(), &id) {
+                if !working(rows[i]) {
+                    toggle.borrow_mut().push(rows[i].clone());
+                }
             }
         };
         columns::Table::new("startup", &cols).row_height(28.0).keyboard(&id).on_space(&space).show(
@@ -218,7 +244,7 @@ impl StartupPage {
             cell,
             on_row,
         );
-        if let Some(s) = toggle.into_inner() {
+        for s in toggle.into_inner() {
             self.toggle(&s);
         }
     }

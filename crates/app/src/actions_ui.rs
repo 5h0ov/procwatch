@@ -12,8 +12,9 @@ type PendingDump = (String, Arc<Mutex<Option<Result<PathBuf, ActionError>>>>);
 
 pub struct ActionUi {
     control: Box<dyn ProcessControl>,
-    /// Waiting for a yes: the action, the process's label, and whether it's one of the OS's own.
-    confirm: Option<(ProcessAction, String, bool)>,
+    /// Waiting for a yes: the actions (one per selected process, all the same kind), the
+    /// processes' label, and whether any is one of the OS's own.
+    confirm: Option<(Vec<ProcessAction>, String, bool)>,
     /// Ask before ending a task (Settings `confirm_end_task`; the dialog's "Don't ask again"
     /// turns it off). The app copies it in and back out each frame.
     pub ask_end: bool,
@@ -44,6 +45,49 @@ impl ActionUi {
         }
     }
 
+    /// The same action for several selected processes. Ending them (or setting realtime) asks
+    /// once for all; copying puts one line per process on the clipboard; the rest run for each.
+    pub fn request_all(&mut self, ctx: &egui::Context, snap: &Snapshot, actions: Vec<ProcessAction>) {
+        if actions.len() <= 1 {
+            for a in actions {
+                self.request(ctx, snap, a);
+            }
+            return;
+        }
+        let find = |pid| snap.processes.iter().find(|r| r.pid == pid);
+        let pids: Vec<_> = actions.iter().filter_map(pid_of).collect();
+        let critical = pids.iter().any(|&p| find(p).is_some_and(|r| procwatch_core::actions::is_critical(&r.name)));
+        match &actions[0] {
+            ProcessAction::Copy(..) => {
+                let lines: Vec<String> = actions
+                    .iter()
+                    .filter_map(|a| match a {
+                        ProcessAction::Copy(what, pid) => find(*pid).map(|r| copy_text(*what, r)),
+                        _ => None,
+                    })
+                    .collect();
+                ctx.copy_text(lines.join("\n"));
+            }
+            ProcessAction::EndTask(..) if !self.ask_end && !critical => {
+                for a in actions {
+                    self.request(ctx, snap, a);
+                }
+            }
+            ProcessAction::EndTask(..)
+            | ProcessAction::EndTree(..)
+            | ProcessAction::SetPriority(_, _, Priority::Realtime) => {
+                let names: Vec<String> =
+                    pids.iter().map(|&p| find(p).map_or_else(|| format!("PID {p}"), |r| r.name.clone())).collect();
+                self.confirm = Some((actions, list_names(&names), critical));
+            }
+            _ => {
+                for a in actions {
+                    self.request(ctx, snap, a);
+                }
+            }
+        }
+    }
+
     pub fn request(&mut self, ctx: &egui::Context, snap: &Snapshot, a: ProcessAction) {
         let find = |pid| snap.processes.iter().find(|r| r.pid == pid);
         let label = |pid| find(pid).map_or_else(|| format!("PID {pid}"), |r| format!("{} (PID {pid})", r.name));
@@ -52,13 +96,7 @@ impl ActionUi {
         match &a {
             ProcessAction::Copy(what, pid) => {
                 if let Some(r) = find(*pid) {
-                    let text = match what {
-                        CopyWhat::Name => r.name.clone(),
-                        CopyWhat::Pid => pid.to_string(),
-                        CopyWhat::Path => r.exe_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
-                        CopyWhat::CommandLine => r.cmdline.clone().unwrap_or_default(),
-                    };
-                    ctx.copy_text(text);
+                    ctx.copy_text(copy_text(*what, r));
                 }
             }
             ProcessAction::OpenFileLocation(pid) => {
@@ -87,7 +125,7 @@ impl ActionUi {
             ),
             // Realtime can starve everything else, including the mouse and keyboard: ask first.
             ProcessAction::SetPriority(pid, _, Priority::Realtime) => {
-                self.confirm = Some((a.clone(), label(*pid), false))
+                self.confirm = Some((vec![a.clone()], label(*pid), false))
             }
             ProcessAction::SetPriority(pid, start, p) => self.background(
                 ctx,
@@ -126,7 +164,7 @@ impl ActionUi {
                 self.background(ctx, format!("end {}", label(*pid)), E::EndTask(*pid, *start))
             }
             ProcessAction::EndTask(pid, _) | ProcessAction::EndTree(pid, _, _) => {
-                self.confirm = Some((a.clone(), label(*pid), critical(*pid)))
+                self.confirm = Some((vec![a.clone()], label(*pid), critical(*pid)))
             }
         }
     }
@@ -158,30 +196,42 @@ impl ActionUi {
     }
 
     pub fn show(&mut self, ctx: &egui::Context, p: Palette) {
-        if let Some((action, name, critical)) = self.confirm.clone() {
-            let (title, detail, yes) = match &action {
+        if let Some((actions, name, critical)) = self.confirm.clone() {
+            let Some(first) = actions.first() else {
+                self.confirm = None;
+                return;
+            };
+            let many = actions.len() > 1;
+            let n = actions.len();
+            let (title, detail, yes) = match first {
                 ProcessAction::EndTree(..) => (
-                    "End process tree?",
-                    format!("{name} and everything it started will be closed. Unsaved work in them will be lost."),
+                    if many { format!("End {n} process trees?") } else { "End process tree?".into() },
+                    format!("{name} and everything they started will be closed. Unsaved work in them will be lost."),
                     "End tree",
                 ),
                 ProcessAction::SetPriority(..) => (
-                    "Set realtime priority?",
+                    "Set realtime priority?".into(),
                     format!("{name} will run ahead of everything else, including the mouse and keyboard. If it gets busy, the computer can stop responding."),
                     "Set realtime",
                 ),
                 _ if critical => (
-                    "End a system process?",
+                    if many { format!("End {n} tasks, including a system process?") } else { "End a system process?".into() },
                     format!(
-                        "{name} is part of {}. Ending it can crash the PC or make it stop responding until you restart.",
+                        "{name}: {} part of {}. Ending it can crash the PC or make it stop responding until you restart.",
+                        if many { "one of them is" } else { "it is" },
                         procwatch_platform::caps().os_name
                     ),
                     "End task",
                 ),
-                _ => ("End task?", format!("{name} will be closed. Unsaved work in it will be lost."), "End task"),
+                _ => (
+                    if many { format!("End {n} tasks?") } else { "End task?".into() },
+                    format!("{name} will be closed. Unsaved work in {} will be lost.", if many { "them" } else { "it" }),
+                    "End task",
+                ),
             };
+            let title = title.as_str();
             // "Don't ask again" only for an ordinary end task, never for the OS's own processes.
-            let can_skip = matches!(action, ProcessAction::EndTask(..)) && !critical;
+            let can_skip = matches!(first, ProcessAction::EndTask(..)) && !critical;
             let mut skip = self.skip_ticked;
             let decided = crate::widgets::dialog::confirm(
                 ctx,
@@ -202,22 +252,26 @@ impl ActionUi {
                 }
                 if go {
                     use procwatch_core::elevated::ElevatedAction as E;
-                    match &action {
-                        ProcessAction::EndTask(pid, start) => {
-                            self.background(ctx, format!("end {name}"), E::EndTask(*pid, *start))
-                        }
-                        ProcessAction::SetPriority(pid, start, pr) => self.background(
-                            ctx,
-                            format!("change the priority of {name}"),
-                            E::SetPriority(*pid, *start, *pr),
-                        ),
-                        // Many processes: one permission prompt each would be too many, so no retry.
-                        ProcessAction::EndTree(pid, start, kids) => {
-                            if let Err(e) = self.control.end_tree(*pid, *start, kids) {
-                                self.message = Some(format!("Couldn't end {name}. {e}"));
+                    // In messages: the process's name when there's one, its PID among several.
+                    let who = |pid: &u32| if many { format!("PID {pid}") } else { name.clone() };
+                    for action in &actions {
+                        match action {
+                            ProcessAction::EndTask(pid, start) => {
+                                self.background(ctx, format!("end {}", who(pid)), E::EndTask(*pid, *start))
                             }
+                            ProcessAction::SetPriority(pid, start, pr) => self.background(
+                                ctx,
+                                format!("change the priority of {}", who(pid)),
+                                E::SetPriority(*pid, *start, *pr),
+                            ),
+                            // Many processes: one permission prompt each would be too many, so no retry.
+                            ProcessAction::EndTree(pid, start, kids) => {
+                                if let Err(e) = self.control.end_tree(*pid, *start, kids) {
+                                    self.message = Some(format!("Couldn't end {}. {e}", who(pid)));
+                                }
+                            }
+                            _ => {}
                         }
-                        _ => {}
                     }
                 }
             }
@@ -294,6 +348,39 @@ impl ActionUi {
                 self.message = None;
             }
         }
+    }
+}
+
+fn copy_text(what: CopyWhat, r: &procwatch_core::model::ProcessRow) -> String {
+    match what {
+        CopyWhat::Name => r.name.clone(),
+        CopyWhat::Pid => r.pid.to_string(),
+        CopyWhat::Path => r.exe_path.as_ref().map(|p| p.display().to_string()).unwrap_or_default(),
+        CopyWhat::CommandLine => r.cmdline.clone().unwrap_or_default(),
+    }
+}
+
+/// The process an action is for.
+fn pid_of(a: &ProcessAction) -> Option<u32> {
+    use ProcessAction::*;
+    Some(match a {
+        EndTask(p, _)
+        | EndTree(p, _, _)
+        | Restart(p, _)
+        | SetPriority(p, _, _)
+        | SetEfficiency(p, _, _)
+        | CreateDump(p, _) => *p,
+        OpenFileLocation(p) | Copy(_, p) | SwitchTo(p) | Properties(p) | SearchOnline(p) | Details(p) => *p,
+    })
+}
+
+/// "Chrome, Discord and Steam", or "Chrome, Discord, Steam and 4 more".
+fn list_names(names: &[String]) -> String {
+    match names {
+        [] => String::new(),
+        [one] => one.clone(),
+        _ if names.len() <= 3 => format!("{} and {}", names[..names.len() - 1].join(", "), names[names.len() - 1]),
+        _ => format!("{} and {} more", names[..3].join(", "), names.len() - 3),
     }
 }
 

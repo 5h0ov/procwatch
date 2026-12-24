@@ -173,9 +173,28 @@ impl DriversPage {
             };
             columns::text(ui, RichText::new(t).color(color));
         };
+        let id = |r: usize| egui::Id::unique(&rows[r].name);
         let on_row = |r: usize, resp: egui::Response| {
             let d = rows[r];
+            let targets = columns::targets(&resp.ctx, "drivers", r, rows.len(), &id);
             crate::widgets::keys::row_menu(&resp, |ui| {
+                if targets.len() > 1 {
+                    ui.label(RichText::new(format!("{} drivers selected", targets.len())).weak());
+                    ui.separator();
+                    let col =
+                        |f: &dyn Fn(usize) -> String| targets.iter().map(|&i| f(i)).collect::<Vec<_>>().join("\n");
+                    crate::widgets::menu::copy_menu(
+                        ui,
+                        &[
+                            ("Names", col(&|i| rows[i].name.clone())),
+                            (
+                                "Paths",
+                                col(&|i| rows[i].path.as_ref().map(|p| p.display().to_string()).unwrap_or_default()),
+                            ),
+                        ],
+                    );
+                    return;
+                }
                 let control = procwatch_platform::process_control();
                 if let Some(path) = &d.path {
                     if crate::widgets::access::button(ui, "Open file location").clicked() {
@@ -192,7 +211,6 @@ impl DriversPage {
                 crate::widgets::menu::copy_menu(ui, &[("Name", d.name.clone())]);
             });
         };
-        let id = |r: usize| egui::Id::unique(&rows[r].name);
         columns::Table::new("drivers", &cols).keyboard(&id).show(ui, sort, p, rows.len(), cell, on_row);
     }
 }

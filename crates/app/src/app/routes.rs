@@ -47,9 +47,9 @@ impl App {
             Page::Overview => {
                 let (action, save) =
                     self.collector.with_history(|h| self.overview.ui(ui, snap, h, &mut self.settings, p));
-                if let Some(a) = action {
+                if !action.is_empty() {
                     self.actions.ask_end = self.settings.confirm_end_task;
-                    self.actions.request(ui.ctx(), snap, a);
+                    self.actions.request_all(ui.ctx(), snap, action);
                 }
                 if save {
                     self.save_settings();

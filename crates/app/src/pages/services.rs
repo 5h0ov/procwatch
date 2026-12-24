@@ -13,7 +13,7 @@ use std::time::Duration;
 const REFRESH: Duration = Duration::from_secs(2);
 const SORT: crate::widgets::columns::SortState = crate::widgets::columns::SortState { col: 0, asc: true };
 
-#[derive(Clone)]
+#[derive(Clone, Copy)]
 enum Op {
     Start,
     Stop,
@@ -179,7 +179,7 @@ impl ServicesPage {
     ) {
         use crate::widgets::columns;
         use egui_extras::Column;
-        let mut action: Option<(String, String, Op)> = None;
+        let mut action: Vec<(String, String, Op)> = Vec::new();
         let cols = [
             columns::Col::text("Name", Column::initial(240.0).at_least(120.0).clip(true)),
             columns::Col::text("Service", Column::initial(150.0).at_least(80.0).clip(true)),
@@ -209,23 +209,48 @@ impl ServicesPage {
             columns::text(ui, RichText::new(t).color(color));
         };
         // No row tooltip: a cut-off description shows in full when hovered (see columns::table).
+        let id = |r: usize| egui::Id::unique(&rows[r].name);
         let on_row = |r: usize, resp: egui::Response| {
             let s = rows[r];
-            let working = busy.contains(&s.name);
+            // The right-clicked service, or every selected one when it's among them.
+            let targets: Vec<&Service> =
+                columns::targets(&resp.ctx, "services", r, rows.len(), &id).into_iter().map(|i| rows[i]).collect();
+            let free: Vec<&Service> = targets.iter().copied().filter(|t| !busy.contains(&t.name)).collect();
+            let many = targets.len() > 1;
             crate::widgets::keys::row_menu(&resp, |ui| {
-                if self.caps.control && !working {
-                    if s.state == ServiceState::Stopped && crate::widgets::access::button(ui, "Start").clicked() {
-                        action = Some((s.name.clone(), s.display_name.clone(), Op::Start));
-                    }
-                    if s.state == ServiceState::Running {
-                        if crate::widgets::access::button(ui, "Stop").clicked() {
-                            action = Some((s.name.clone(), s.display_name.clone(), Op::Stop));
+                if many {
+                    ui.label(RichText::new(format!("{} services selected", targets.len())).weak());
+                    ui.separator();
+                }
+                let with = |state: ServiceState| free.iter().filter(|t| t.state == state).count();
+                let (stopped, running) = (with(ServiceState::Stopped), with(ServiceState::Running));
+                let label = |verb: &str, n: usize| if many { format!("{verb} ({n})") } else { verb.to_string() };
+                if self.caps.control && !free.is_empty() {
+                    let mut pick = |state: ServiceState, op: Op| {
+                        for t in free.iter().filter(|t| t.state == state) {
+                            action.push((t.name.clone(), t.display_name.clone(), op));
                         }
-                        if crate::widgets::access::button(ui, "Restart").clicked() {
-                            action = Some((s.name.clone(), s.display_name.clone(), Op::Restart));
+                    };
+                    if stopped > 0 && crate::widgets::access::button(ui, &label("Start", stopped)).clicked() {
+                        pick(ServiceState::Stopped, Op::Start);
+                    }
+                    if running > 0 {
+                        if crate::widgets::access::button(ui, &label("Stop", running)).clicked() {
+                            pick(ServiceState::Running, Op::Stop);
+                        }
+                        if crate::widgets::access::button(ui, &label("Restart", running)).clicked() {
+                            pick(ServiceState::Running, Op::Restart);
                         }
                     }
                     ui.separator();
+                }
+                if many {
+                    let names = |f: fn(&Service) -> &str| targets.iter().map(|t| f(t)).collect::<Vec<_>>().join("\n");
+                    crate::widgets::menu::copy_menu(
+                        ui,
+                        &[("Names", names(|t| &t.display_name)), ("Service names", names(|t| &t.name))],
+                    );
+                    return;
                 }
                 if self.caps.open_manager && crate::widgets::access::button(ui, "Open Services").clicked() {
                     let _ = procwatch_platform::service_manager().open_manager();
@@ -243,7 +268,6 @@ impl ServicesPage {
                 );
             });
         };
-        let id = |r: usize| egui::Id::unique(&rows[r].name);
         columns::Table::new("services", &cols).striped(false).row_height(26.0).keyboard(&id).show(
             ui,
             sort,
@@ -252,7 +276,7 @@ impl ServicesPage {
             cell,
             on_row,
         );
-        if let Some((name, display, op)) = action {
+        for (name, display, op) in action {
             self.run(name, display, op);
         }
     }

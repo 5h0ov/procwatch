@@ -40,7 +40,8 @@ pub struct ProcessList {
     sorter: StableSorter,
     search: String,
     expanded: HashSet<Pid>,
-    selected: Option<Pid>,
+    /// The selected processes (Ctrl/Shift+click, Shift+arrows, Ctrl+A; see `widgets::select`).
+    selection: crate::widgets::select::Selection<Pid>,
     /// While paused, the list shows this frozen snapshot (order and values) until resumed.
     paused: Option<Snapshot>,
     /// Pointer over the list: keep the row order still (values keep updating) so rows don't move away.
@@ -52,7 +53,9 @@ pub struct ProcessList {
 }
 
 impl ProcessList {
-    pub fn ui(&mut self, ui: &mut Ui, live: &Snapshot, s: &mut Settings, p: Palette) -> Option<ProcessAction> {
+    /// Returns the actions chosen this frame: one per selected process when the menu or a key
+    /// acted on a selection of several.
+    pub fn ui(&mut self, ui: &mut Ui, live: &Snapshot, s: &mut Settings, p: Palette) -> Vec<ProcessAction> {
         let mut action = None;
         let mut toggle_pause = false;
         let mut search_focused = false;
@@ -95,9 +98,10 @@ impl ProcessList {
         let list_id = egui::Id::unique(LIST_FOCUS);
         // Focused after Tab into it or a click on a row (see `keys::list_stop` below).
         let list_focused = ui.memory(|m| m.has_focus(list_id)) && crate::widgets::keys::free(ui.ctx());
-        let k = keyboard::keyboard(&mut self.selected, ui, &rows, search_focused, list_focused, list_id);
+        let k = keyboard::keyboard(&mut self.selection, ui, &rows, search_focused, list_focused, list_id);
         let (scroll_to, key_toggle) = (k.scroll_to, k.toggle);
-        let menu_for = if k.menu { self.selected } else { None };
+        let menu_for = if k.menu { self.selection.cursor().copied() } else { None };
+        let pid_at = |i: usize| rows[i].node.row.pid;
         if k.action.is_some() {
             action = k.action;
         }
@@ -187,23 +191,29 @@ impl ProcessList {
                     })
                     .body(|body| {
                         body.rows(ROW_H, rows.len(), |mut row| {
-                            let r: &VisibleRow = &rows[row.index()];
-                            row.set_selected(self.selected == Some(r.node.row.pid));
+                            let i = row.index();
+                            let r: &VisibleRow = &rows[i];
+                            row.set_selected(self.selection.contains(&r.node.row.pid));
                             for c in &cols {
                                 row.col(|ui| cells::cell(ui, *c, r, cache, s, p, &mut toggle));
                             }
                             let resp = row.response();
-                            if resp.clicked() || resp.secondary_clicked() {
-                                self.selected = Some(r.node.row.pid);
+                            if resp.clicked() {
+                                let m = resp.ctx.input(|i| i.modifiers);
+                                self.selection.click(i, m.command, m.shift, rows.len(), pid_at);
                                 // So the arrow keys and Delete work on the list after a click.
+                                row_clicked = true;
+                            } else if resp.secondary_clicked() {
+                                self.selection.secondary(i, pid_at);
                                 row_clicked = true;
                             }
                             if menu_for == Some(r.node.row.pid) {
                                 crate::widgets::keys::open_menu(&resp);
                             }
+                            let many = if self.selection.contains(&r.node.row.pid) { self.selection.len() } else { 1 };
                             crate::widgets::keys::row_menu(&resp, |ui| {
-                                self.selected = Some(r.node.row.pid);
-                                if let Some(a) = menu::context_menu(ui, r.node, &self.expanded, &mut menu_expand) {
+                                if let Some(a) = menu::context_menu(ui, r.node, many, &self.expanded, &mut menu_expand)
+                                {
                                     action = Some(a);
                                     ui.close();
                                 }
@@ -221,9 +231,14 @@ impl ProcessList {
         }
         // The list's one Tab stop, over the rows; the focus ring outlines the whole list.
         let target = crate::widgets::keys::list_stop(ui, out.inner_rect, list_id, row_clicked);
-        if target.gained_focus() && self.selected.is_none() {
-            self.selected = rows.first().map(|r| r.node.row.pid);
+        if target.gained_focus() && self.selection.is_empty() && !rows.is_empty() {
+            self.selection = crate::widgets::select::Selection::only(rows[0].node.row.pid);
         }
+        // A menu entry or key chosen for a row inside a selection of several acts on all of them.
+        let actions = match action {
+            Some(a) => menu::for_selection(a, &rows, &self.selection),
+            None => Vec::new(),
+        };
         let hovering = ui.ctx().pointer_hover_pos().is_some_and(|p| out.inner_rect.contains(p));
         // The table highlights the row the pointer was over in the previous frame. When the
         // pointer leaves, the rows re-sort in the same frame and that stale highlight landed on
@@ -262,6 +277,6 @@ impl ProcessList {
         if let Some(c) = self.column_history.shortcuts(ui, list_id.with("columns"), || s.columns.clone()) {
             s.columns = c;
         }
-        action
+        actions
     }
 }

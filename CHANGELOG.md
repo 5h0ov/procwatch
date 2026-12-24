@@ -5,7 +5,19 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Added
+- Select several rows like in Windows: Ctrl+click adds or removes a row, Shift+click selects a
+  range, Shift+arrows extend it, Ctrl+A selects all. The right-click menu and keys then act on
+  all of them: end several tasks (one question for all), set their priority or efficiency mode,
+  start/stop/restart several services, enable or disable several startup apps, close several
+  connections, and copy one line per row.
+
+### Fixed
+- Opening an app in the process list showed its processes in the order from when the pointer
+  came over the list, not the current sort.- Downloading an update no longer fails with "No answer from github.com" when one of GitHub's
+  download servers can't be reached from your network: a connection that times out is tried
+  again (it usually lands on another server), and errors say what went wrong instead of
+  ending in a blank.
 
 ## 0.1.5 (2026-12-22)
 

@@ -117,9 +117,19 @@ impl InstalledPage {
             };
             columns::text(ui, RichText::new(t).color(color));
         };
+        let id = |r: usize| egui::Id::unique((&rows[r].name, &rows[r].version));
         let on_row = |r: usize, resp: egui::Response| {
             let a = rows[r];
+            let targets = columns::targets(&resp.ctx, "installed", r, rows.len(), &id);
             crate::widgets::keys::row_menu(&resp, |ui| {
+                // Uninstallers open their own windows, one app at a time: several selected get Copy.
+                if targets.len() > 1 {
+                    ui.label(RichText::new(format!("{} apps selected", targets.len())).weak());
+                    ui.separator();
+                    let names = targets.iter().map(|&i| rows[i].name.as_str()).collect::<Vec<_>>().join("\n");
+                    crate::widgets::menu::copy_menu(ui, &[("Names", names)]);
+                    return;
+                }
                 if a.uninstall.is_some() && crate::widgets::access::button(ui, "Uninstall").clicked() {
                     uninstall = Some(a.clone());
                 }
@@ -130,7 +140,6 @@ impl InstalledPage {
                 crate::widgets::menu::copy_menu(ui, &[("Name", a.name.clone())]);
             });
         };
-        let id = |r: usize| egui::Id::unique((&rows[r].name, &rows[r].version));
         columns::Table::new("installed", &cols).keyboard(&id).show(ui, sort, p, rows.len(), cell, on_row);
         if uninstall.is_some() {
             self.confirm = uninstall;

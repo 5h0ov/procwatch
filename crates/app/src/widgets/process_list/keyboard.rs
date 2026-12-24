@@ -1,6 +1,7 @@
 //! The process list's keys, as in Task Manager: moving the selection, opening and closing rows,
 //! Delete to end a task, the menu keys, Ctrl+C, and Tab from the search into the list.
 use crate::widgets::keys;
+use crate::widgets::select::Selection;
 use egui::{Key, Ui};
 use procwatch_core::actions::{CopyWhat, ProcessAction};
 use procwatch_core::model::Pid;
@@ -24,7 +25,7 @@ pub(super) struct Keys {
 /// its menu, Ctrl+C copies its name, and Tab from the search goes to the list. Only while the
 /// list has the keys (`list_focused`: focused, nothing typing, no menu or dialog open).
 pub(super) fn keyboard(
-    selected: &mut Option<Pid>,
+    sel: &mut Selection<Pid>,
     ui: &Ui,
     rows: &[VisibleRow],
     search_focused: bool,
@@ -35,11 +36,12 @@ pub(super) fn keyboard(
     if rows.is_empty() {
         return none;
     }
+    let pid_at = |i: usize| rows[i].node.row.pid;
     // Tab from the search box moves into the list, on the first row.
     if search_focused {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab)) {
             ui.memory_mut(|m| m.request_focus(list_id));
-            *selected = Some(rows[0].node.row.pid);
+            *sel = Selection::only(rows[0].node.row.pid);
             return Keys { scroll_to: Some(0), ..none };
         }
         return none;
@@ -47,10 +49,14 @@ pub(super) fn keyboard(
     if !list_focused {
         return none;
     }
-    let at = selected.and_then(|pid| rows.iter().position(|r| r.node.row.pid == pid));
-    if let Some(i) = keys::list_step(ui, at, rows.len()) {
-        *selected = Some(rows[i].node.row.pid);
+    let at = sel.cursor_index(rows.len(), pid_at);
+    if let Some((i, extend)) = keys::list_step(ui, at, rows.len()) {
+        sel.moved(i, extend, rows.len(), pid_at);
         return Keys { scroll_to: Some(i), ..none };
+    }
+    if keys::select_all(ui) {
+        sel.all(rows.len(), pid_at);
+        return none;
     }
     let Some(i) = at else { return none };
     let r = &rows[i];
@@ -82,7 +88,7 @@ pub(super) fn keyboard(
         }
         // A child row: up to its parent, the nearest row above at a shallower depth.
         if let Some(j) = (0..i).rev().find(|&j| rows[j].depth < r.depth) {
-            *selected = Some(rows[j].node.row.pid);
+            *sel = Selection::only(rows[j].node.row.pid);
             return Keys { scroll_to: Some(j), ..none };
         }
     }

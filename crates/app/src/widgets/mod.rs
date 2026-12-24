@@ -13,6 +13,7 @@ pub mod menu;
 pub mod process_list;
 pub mod scroll;
 pub mod search;
+pub mod select;
 pub mod text;
 pub mod tip;
 pub mod undo;

@@ -58,20 +58,29 @@ fn step(key: Key, ctrl: bool, at: Option<usize>, len: usize) -> Option<usize> {
     })
 }
 
-/// Consumes a selection-moving key (see `step`) and returns the row to select.
-pub fn list_step(ui: &Ui, at: Option<usize>, len: usize) -> Option<usize> {
+/// Consumes a selection-moving key (see `step`) and returns the row to move to, and whether Shift
+/// was held (extend the selection from its anchor instead of replacing it).
+pub fn list_step(ui: &Ui, at: Option<usize>, len: usize) -> Option<(usize, bool)> {
     const KEYS: [Key; 6] = [Key::ArrowDown, Key::ArrowUp, Key::PageDown, Key::PageUp, Key::Home, Key::End];
     ui.input_mut(|i| {
         for k in KEYS {
-            for ctrl in [false, true] {
-                let m = if ctrl { Modifiers::COMMAND } else { Modifiers::NONE };
+            for (ctrl, shift) in [(false, false), (true, false), (false, true), (true, true)] {
+                let mut m = if ctrl { Modifiers::COMMAND } else { Modifiers::NONE };
+                if shift {
+                    m |= Modifiers::SHIFT;
+                }
                 if i.consume_key(m, k) {
-                    return step(k, ctrl, at, len);
+                    return step(k, ctrl, at, len).map(|to| (to, shift));
                 }
             }
         }
         None
     })
+}
+
+/// Ctrl+A (select every row), consumed.
+pub fn select_all(ui: &Ui) -> bool {
+    ui.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::A))
 }
 
 /// The Menu key or Shift+F10 (Windows' keyboard right-click), consumed.

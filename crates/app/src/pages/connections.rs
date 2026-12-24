@@ -141,7 +141,7 @@ impl ConnectionsPage {
     ) {
         use crate::widgets::columns;
         use egui_extras::Column;
-        let mut close: Option<Connection> = None;
+        let mut close: Vec<Connection> = Vec::new();
         let cols = [
             columns::Col::text("Process", Column::initial(200.0).at_least(110.0).clip(true)),
             columns::Col::num("PID", Column::initial(64.0).at_least(48.0)),
@@ -175,11 +175,37 @@ impl ConnectionsPage {
                 }
             }
         };
+        let id = |r: usize| egui::Id::unique((rows[r].0.local, rows[r].0.remote, rows[r].0.pid));
         let on_row = |r: usize, resp: egui::Response| {
             let (c, name) = &rows[r];
+            let targets = columns::targets(&resp.ctx, "connections", r, rows.len(), &id);
             crate::widgets::keys::row_menu(&resp, |ui| {
+                if targets.len() > 1 {
+                    ui.label(RichText::new(format!("{} connections selected", targets.len())).weak());
+                    ui.separator();
+                    let closable: Vec<&Connection> =
+                        targets.iter().map(|&i| &rows[i].0).filter(|c| self.source.can_close(c)).collect();
+                    if !closable.is_empty()
+                        && crate::widgets::access::button(ui, &format!("Close connections ({})", closable.len()))
+                            .clicked()
+                    {
+                        close.extend(closable.into_iter().cloned());
+                    }
+                    let lines = |f: &dyn Fn(&(Connection, String)) -> String| {
+                        targets.iter().map(|&i| f(&rows[i])).collect::<Vec<_>>().join("\n")
+                    };
+                    crate::widgets::menu::copy_menu(
+                        ui,
+                        &[
+                            ("Local addresses", lines(&|r| r.0.local.to_string())),
+                            ("Remote addresses", lines(&|r| r.0.remote.map(|a| a.to_string()).unwrap_or_default())),
+                            ("Process names", lines(&|r| r.1.clone())),
+                        ],
+                    );
+                    return;
+                }
                 if self.source.can_close(c) && crate::widgets::access::button(ui, "Close connection").clicked() {
-                    close = Some(c.clone());
+                    close.push(c.clone());
                 }
                 let mut items = vec![("Local address", c.local.to_string())];
                 if let Some(r) = c.remote {
@@ -189,23 +215,26 @@ impl ConnectionsPage {
                 crate::widgets::menu::copy_menu(ui, &items);
             });
         };
-        let id = |r: usize| egui::Id::unique((rows[r].0.local, rows[r].0.remote, rows[r].0.pid));
         columns::Table::new("connections", &cols).keyboard(&id).show(ui, sort, p, rows.len(), cell, on_row);
-        if let Some(c) = close {
+        if !close.is_empty() {
             // Needs administrator rights; asks on a background thread so the window stays responsive.
+            // One after another, so a declined permission prompt stops the rest.
             let (err, ctx) = (self.error.clone(), ui.ctx().clone());
             std::thread::spawn(move || {
-                let r = procwatch_platform::connection_source().close(&c);
-                let r = match c.remote {
-                    Some(remote) => crate::elevate::or_elevate(
-                        r,
-                        procwatch_core::elevated::ElevatedAction::TcpClose(c.local, remote),
-                    ),
-                    None => r,
-                };
-                match r {
-                    Ok(()) | Err(ActionError::Cancelled) => {}
-                    Err(e) => *err.lock().unwrap() = Some(format!("Couldn't close the connection. {e}")),
+                for c in close {
+                    let r = procwatch_platform::connection_source().close(&c);
+                    let r = match c.remote {
+                        Some(remote) => crate::elevate::or_elevate(
+                            r,
+                            procwatch_core::elevated::ElevatedAction::TcpClose(c.local, remote),
+                        ),
+                        None => r,
+                    };
+                    match r {
+                        Ok(()) => {}
+                        Err(ActionError::Cancelled) => break,
+                        Err(e) => *err.lock().unwrap() = Some(format!("Couldn't close the connection. {e}")),
+                    }
                 }
                 ctx.request_repaint();
             });

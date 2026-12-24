@@ -76,14 +76,14 @@ impl Overview {
         hist: &SystemHistory,
         settings: &mut Settings,
         p: Palette,
-    ) -> (Option<ProcessAction>, bool) {
+    ) -> (Vec<ProcessAction>, bool) {
         // A default (not user-arranged) layout gets this machine's cards once hardware has been read.
         // Hardware is read on its own thread; wait until it has reported (CPU topology is always there).
         if !self.fitted && !snap.hardware.cpu.cores.is_empty() {
             self.board.reset(default_tree(card::available_cards(snap)));
             self.fitted = true;
         }
-        let mut action = None;
+        let mut action = Vec::new();
         let list = &mut self.list;
         let save = self.board.ui(ui, p, &|_| Frame::Raw, &mut |ui, pane| match pane {
             Pane::Card(k) => card::show(ui, *k, snap, hist, p),
@@ -94,9 +94,7 @@ impl Overview {
                 // search box, headers and rows keep their own clicks; empty spots drag the card.
                 let drag = ui.interact(rect, ui.scope_id().with("list-drag"), egui::Sense::drag());
                 let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(10.0)));
-                if let Some(a) = list.ui(&mut inner, snap, settings, p) {
-                    action = Some(a);
-                }
+                action = list.ui(&mut inner, snap, settings, p);
                 card::held(ui, rect, &drag, p);
                 card::real_drag(ui, &drag)
             }

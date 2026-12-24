@@ -384,6 +384,30 @@ impl Col {
     }
 }
 
+use super::select::Selection;
+
+fn selection_id(table: &str) -> egui::Id {
+    egui::Id::unique(("table-keys", table))
+}
+
+/// What a row's menu or a key should act on: every selected row (as positions among `rows`,
+/// top to bottom) when `r` is one of them, otherwise just `r`. `row_id` is the one passed to
+/// `Table::keyboard`.
+pub fn targets(
+    ctx: &egui::Context,
+    table: &str,
+    r: usize,
+    rows: usize,
+    row_id: &dyn Fn(usize) -> egui::Id,
+) -> Vec<usize> {
+    let sel: Selection<egui::Id> = ctx.data(|d| d.get_temp(selection_id(table))).unwrap_or_default();
+    if sel.contains(&row_id(r)) {
+        sel.indices(rows, row_id)
+    } else {
+        vec![r]
+    }
+}
+
 /// A sortable table whose headers drag to reorder, keyed by `key` (the saved order and the sort).
 /// The page sorts its own rows (with `sort`, `by`, `text_key`); this draws them.
 pub struct Table<'a> {
@@ -447,17 +471,19 @@ impl<'a> Table<'a> {
         let mut drag = HeaderDrag::default();
         let mut clicked = None;
         let (held, ctx) = (ui.input(|i| i.pointer.primary_down()), ui.ctx().clone());
-        // Keyboard selection (see `keyboard`), kept by row id across frames.
-        let focus_id = egui::Id::unique(("table-keys", key));
-        let mut selected: Option<egui::Id> = ctx.data(|d| d.get_temp(focus_id));
-        let at = self.row_id.and_then(|f| selected.and_then(|s| (0..rows).find(|&i| f(i) == s)));
+        // The selected rows (see `keyboard` and `widgets::select`), kept by row id across frames.
+        let focus_id = selection_id(key);
+        let mut sel: Selection<egui::Id> = ctx.data(|d| d.get_temp(focus_id)).unwrap_or_default();
+        let at = self.row_id.and_then(|f| sel.cursor_index(rows, f));
         let mut scroll_to = None;
         let mut menu_for = None;
         let mut row_clicked = false;
         if let Some(f) = self.row_id.filter(|_| ui.memory(|m| m.has_focus(focus_id)) && super::keys::free(&ctx)) {
-            if let Some(i) = super::keys::list_step(ui, at, rows) {
-                selected = Some(f(i));
+            if let Some((i, extend)) = super::keys::list_step(ui, at, rows) {
+                sel.moved(i, extend, rows, f);
                 scroll_to = Some(i);
+            } else if super::keys::select_all(ui) {
+                sel.all(rows, f);
             } else if at.is_some()
                 && (ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))
                     || super::keys::menu_key(&ctx))
@@ -530,7 +556,7 @@ impl<'a> Table<'a> {
             body.rows(self.row_h, rows, |mut row| {
                 let i = row.index();
                 if let Some(f) = self.row_id {
-                    row.set_selected(selected == Some(f(i)));
+                    row.set_selected(sel.contains(&f(i)));
                 }
                 for &c in &shown {
                     row.col(|ui| {
@@ -547,7 +573,14 @@ impl<'a> Table<'a> {
                 let resp = row.response();
                 if let Some(f) = self.row_id {
                     if resp.clicked() || resp.secondary_clicked() {
-                        selected = Some(f(i));
+                        if resp.clicked() {
+                            let m = resp.ctx.input(|i| i.modifiers);
+                            sel.click(i, m.command, m.shift, rows, f);
+                        } else {
+                            sel.secondary(i, f);
+                        }
+                        // Stored now, so this row's menu (drawn in `on_row`) sees it.
+                        ctx.data_mut(|d| d.insert_temp(focus_id, sel.clone()));
                         row_clicked = true;
                     }
                     if menu_for == Some(i) {
@@ -562,14 +595,9 @@ impl<'a> Table<'a> {
             let stop = super::keys::list_stop(ui, rect, focus_id, row_clicked);
             // Tab into a table with nothing selected starts on its first row.
             if stop.gained_focus() && at.is_none() && rows > 0 {
-                selected = Some(f(0));
+                sel = Selection::only(f(0));
             }
-            ctx.data_mut(|d| match selected {
-                Some(s) => {
-                    d.insert_temp(focus_id, s);
-                }
-                None => d.remove::<egui::Id>(focus_id),
-            });
+            ctx.data_mut(|d| d.insert_temp(focus_id, sel));
         }
         drag.held_divider(ui, p.accent);
         if let Some(moved) = drag.finish(ui, &shown[..dragged], p.accent) {
