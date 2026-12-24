@@ -14,7 +14,26 @@ where
     for (v, label) in options {
         let label: egui::WidgetText = label.into();
         let name = label.text().to_owned();
-        let r = ui.selectable_value(value, v, label);
+        let selected = *value == v;
+        let galley = label.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Button);
+        let pad = ui.spacing().button_padding;
+        let (rect, mut r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, egui::Sense::click());
+        if ui.is_rect_visible(rect) {
+            let vis = ui.style().interact_selectable(&r, selected);
+            if selected || r.hovered() {
+                ui.painter().rect_filled(rect, vis.corner_radius, vis.weak_bg_fill);
+            }
+            // Centred on the capitals (cap top to baseline), not the line box: the box keeps room
+            // below the baseline for "p" and "y", which made the text sit low in its highlight.
+            let font = egui::TextStyle::Button.resolve(ui.style());
+            let caps = ui.painter().layout_no_wrap("H".into(), font, vis.text_color()).mesh_bounds;
+            let pos = egui::pos2(rect.center().x - galley.size().x / 2.0, rect.center().y - caps.center().y);
+            ui.painter().galley(pos, galley, vis.text_color());
+        }
+        if r.clicked() && !selected {
+            *value = v;
+            r.mark_changed();
+        }
         super::access::click(ui, &r, &name);
         changed |= r.changed();
     }
