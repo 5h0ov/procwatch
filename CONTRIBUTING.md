@@ -1,6 +1,6 @@
 # Contributing to procwatch
 
-A calm, accurate task manager in Rust + egui. Windows first; everything OS-specific sits behind a
+A lightweight, accurate task manager in Rust + egui. Windows first; everything OS-specific sits behind a
 trait in `crates/platform`, so Linux and macOS can be added there alone. This page is the map:
 read it before exploring.
 

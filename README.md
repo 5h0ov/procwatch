@@ -1,9 +1,8 @@
 # procwatch
 
-A fast, calm task manager for Windows with exact numbers: memory, CPU, GPU, disk, network and power
-for every app, with process trees you can open to see which part of an app is using what. It's
-light enough to leave running, its numbers are checked against Windows' own, and it comes with
-`pw`, the same thing in the terminal.
+A lightweight task manager that shows what each app really uses: CPU, memory, GPU, disk, network and
+power. Open any app to see which of its processes is responsible. Its numbers are checked against
+the system's own tools, and it comes with `pw`, the same thing in the terminal.
 
 ![procwatch's Overview: hardware cards above the process list](docs/images/overview.png)
 

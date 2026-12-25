@@ -7,7 +7,7 @@ authors.workspace = true
 repository.workspace = true
 keywords.workspace = true
 categories.workspace = true
-description = "A fast, calm task manager with exact numbers: memory, CPU, GPU and power per app"
+description = "A lightweight task manager that shows what each app really uses: CPU, memory, GPU, disk, network and power"
 readme = "../../README.md"
 
 [dependencies]
