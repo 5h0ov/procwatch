@@ -52,10 +52,16 @@ Next:
 
 ## Updating
 
-Download the new installer and run it. If procwatch is open, the installer closes it, replaces the
-files and offers to start it again on the last page. Your settings are kept.
+When a new version is out, **Update available** shows in the title bar. Click it to download (the
+file is checked against the release's checksums), then click **Restart to update**: procwatch
+closes, updates and opens again. Your settings are kept. Nothing downloads or installs until you
+click.
 
-With the portable zip, close procwatch and replace the files.
+procwatch asks GitHub for the latest version when it starts and every 6 hours while open.
+**Settings → Updates** turns that off or checks now.
+
+Running a newer installer yourself works too, and is how to update from 0.1.3 or older. With the
+portable zip, **Update available** opens the download page: close procwatch and replace the files.
 
 ## Uninstalling
 

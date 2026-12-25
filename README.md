@@ -54,7 +54,8 @@ menu, `pw` on your PATH, updates in place) or the **portable zip** (unzip and ru
 
 - **SmartScreen:** procwatch isn't code-signed yet, so Windows may say "Windows protected your PC".
   Choose **More info → Run anyway**. Each release lists SHA-256 checksums to check your download.
-- **Update:** run the new installer; it closes procwatch and offers to reopen it.
+- **Update:** click **Update available** in the title bar when a new version is out, then **Restart
+  to update**. With the portable zip it opens the download page instead.
 - **Uninstall:** from Windows' Installed apps; your settings stay in `%APPDATA%\procwatch`.
 
 More in [Getting started](docs/getting-started.md).
@@ -84,9 +85,11 @@ as administrator adds per-app network, fan speeds on laptops that restrict them,
 prompts. See [Administrator](docs/task-manager.md#administrator).
 
 **Does it send anything over the internet?**
-Only when you ask: the Internet benchmark downloads and uploads test data when you click Run, and
-**Search online** opens a web search for a program's name in your browser. Nothing else connects
-out; connection addresses aren't even looked up.
+One thing by itself: it asks GitHub for the latest version when it starts and every 6 hours while
+open. GitHub sees your IP address, as with any web request; nothing about you or your PC is sent.
+Turn it off with **Settings → Updates → Check for updates automatically**. The rest is only when
+you ask: downloading an update, the Internet benchmark when you click Run, and **Search online**,
+which opens a web search for a program's name in your browser. Connection addresses aren't looked up.
 
 **Does it replace Task Manager?**
 Only if you turn on **Settings → Open procwatch instead of Task Manager**. Untick it to undo;
@@ -139,14 +142,21 @@ for a map of the code and the rules.
 
 Release files are built from this repository by GitHub Actions
 ([release workflow](.github/workflows/release.yml)), never on anyone's own PC, and each release
-lists their SHA-256 checksums. Signing is being set up; until it's in place, releases are unsigned
-(see [Install](#install) for the Windows warning).
+lists their SHA-256 checksums. Releases are unsigned for now (see [Install](#install) for the
+Windows warning). We're applying for free code signing provided by
+[SignPath.io](https://about.signpath.io/), with a certificate by
+[SignPath Foundation](https://signpath.org/).
 
 - Committers and approvers: [Shuvadipta Das](https://github.com/5h0ov). Every release is approved
   by hand before it's published.
 - Only files built by the release workflow from this repository are signed.
-- Privacy: procwatch sends nothing anywhere on its own. It connects to the internet only when you
-  ask: the Internet benchmark when you click Run, and Search online, which opens your browser.
+- Privacy: procwatch collects no data about you or your PC. By itself it only asks GitHub for the
+  latest version, at start and every 6 hours while open (GitHub sees your IP address, as with any
+  web request; see [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
+  Turn it off with Settings → Updates → Check for updates automatically. Anything else happens only
+  when you ask: downloading an update from GitHub, the Internet benchmark
+  ([Cloudflare](https://www.cloudflare.com/privacypolicy/)) when you click Run, and Search online,
+  which opens your browser.
 
 ## Licence
 
