@@ -143,13 +143,11 @@ for a map of the code and the rules.
 Release files are built from this repository by GitHub Actions
 ([release workflow](.github/workflows/release.yml)), never on anyone's own PC, and each release
 lists their SHA-256 checksums. Releases are unsigned for now (see [Install](#install) for the
-Windows warning). We're applying for free code signing provided by
-[SignPath.io](https://about.signpath.io/), with a certificate by
-[SignPath Foundation](https://signpath.org/).
+Windows warning).
 
 - Committers and approvers: [Shuvadipta Das](https://github.com/5h0ov). Every release is approved
   by hand before it's published.
-- Only files built by the release workflow from this repository are signed.
+- Only files built by the release workflow from this repository are published.
 - Privacy: procwatch collects no data about you or your PC. By itself it only asks GitHub for the
   latest version, at start and every 6 hours while open (GitHub sees your IP address, as with any
   web request; see [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
