@@ -1,12 +1,14 @@
 # Every push and pull request: formatting, lints and tests. Windows runs everything; Linux and
 # macOS prove the shared code builds there and run the tests that don't need Windows, so work on
-# one system can't quietly break another.
+# one system can't quietly break another. Skipped when only documentation changed.
 name: ci
 
 on:
   push:
     branches: [main]
+    paths-ignore: &docs ["**.md", "docs/**", "LICENSE-*"]
   pull_request:
+    paths-ignore: *docs
 
 concurrency:
   group: ci-${{ github.ref }}
