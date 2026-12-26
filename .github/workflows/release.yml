@@ -11,6 +11,9 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # The Visual C++ runtime is built into the exes: a clean Windows doesn't have it, and there
+  # procwatch and pw couldn't start ("VCRUNTIME140.dll was not found").
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
   # Code signing through SignPath (free for open source). Off until these are set in the repo's
   # secrets; until then releases are built and published unsigned, exactly as before.
   SIGNPATH_ORGANIZATION_ID: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
@@ -37,6 +40,17 @@ jobs:
 
       - name: build
         run: cargo build --release --locked -p procwatch -p procwatch-cli
+
+      # This machine has the runtime installed, so running the exes wouldn't notice it's needed.
+      - name: exes need no Visual C++ runtime
+        shell: bash
+        run: |
+          for exe in procwatch pw; do
+            test -f "target/release/$exe.exe"
+            if grep -a -i -q -E "vcruntime[0-9_]*\.dll|msvcp[0-9_]*\.dll|api-ms-win-crt-" "target/release/$exe.exe"; then
+              echo "$exe.exe needs the Visual C++ runtime, which a clean Windows doesn't have"; exit 1
+            fi
+          done
 
       # Signed before packaging, so the installer and the zip both carry signed exes. Only files
       # this workflow built are submitted; SignPath checks they came from this repository's CI.
