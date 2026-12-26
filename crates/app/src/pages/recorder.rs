@@ -244,8 +244,10 @@ impl RecorderPage {
         ui.add_space(10.0);
 
         // Three strips over the whole recording, with the "At this moment" cursor across them.
-        let mem: Vec<Option<f32>> =
-            frames.iter().map(|f| (f.mem_total > 0).then(|| f.mem_used as f32 * 100.0 / f.mem_total as f32)).collect();
+        let mem: Vec<Option<f32>> = frames
+            .iter()
+            .map(|f| (f.mem_total > 0).then_some(f.mem_used as f32 * 100.0 / f.mem_total as f32))
+            .collect();
         let cpu: Vec<Option<f32>> = frames.iter().map(|f| Some(f.cpu_percent)).collect();
         let pw: Vec<Option<f32>> = frames.iter().map(|f| f.power_w).collect();
         let has_power = pw.iter().any(Option::is_some);

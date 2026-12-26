@@ -20,7 +20,7 @@ pub fn pane(ui: &mut Ui, pane: HwPane, snap: &Snapshot, h: &SystemHistory, p: Pa
     let s = &snap.system;
     match pane {
         HwPane::Facts => {
-            let pct = (s.mem_total > 0).then(|| s.mem_used as f32 / s.mem_total as f32 * 100.0);
+            let pct = (s.mem_total > 0).then_some(s.mem_used as f32 / s.mem_total as f32 * 100.0);
             let hw = procwatch_platform::memory_hardware();
             let mut items = vec![
                 ("In use", format!("{} ({})", format::gigabytes(s.mem_used), format::percent(pct))),

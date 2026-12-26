@@ -40,7 +40,7 @@ pub fn download(bytes: u64, cancel: &AtomicBool, progress: &AtomicU64) -> Result
         progress.fetch_add(n as u64, Ordering::Relaxed);
     }
     let secs = start.map_or(0.0, |s| s.elapsed().as_secs_f64());
-    Ok((secs > 0.0).then(|| got as f64 * 8.0 / secs))
+    Ok((secs > 0.0).then_some(got as f64 * 8.0 / secs))
 }
 
 /// Uploads `bytes` and returns bits per second (`None` when cancelled).
@@ -75,5 +75,5 @@ pub fn upload(bytes: u64, cancel: &AtomicBool, progress: &AtomicU64) -> Result<O
     unsafe { WinHttpReceiveResponse(r.0, std::ptr::null_mut()) }
         .map_err(|e| ActionError::Other(format!("No answer from {HOST}: {}", e.message())))?;
     let secs = start.elapsed().as_secs_f64();
-    Ok((secs > 0.0).then(|| sent as f64 * 8.0 / secs))
+    Ok((secs > 0.0).then_some(sent as f64 * 8.0 / secs))
 }

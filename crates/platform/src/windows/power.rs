@@ -62,7 +62,7 @@ fn read_watts(c: PDH_HCOUNTER) -> Option<f32> {
     let mut v = PDH_FMT_COUNTERVALUE::default();
     let ok = unsafe { PdhGetFormattedCounterValue(c, PDH_FMT_DOUBLE, None, &mut v) } == 0;
     // CStatus 0 = valid data. Value is milliwatts.
-    (ok && v.CStatus == 0).then(|| unsafe { v.Anonymous.doubleValue } as f32 / 1000.0)
+    (ok && v.CStatus == 0).then_some(unsafe { v.Anonymous.doubleValue } as f32 / 1000.0)
 }
 
 impl PowerSource for RaplPower {

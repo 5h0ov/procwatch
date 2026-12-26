@@ -42,7 +42,7 @@ impl BatteryReader {
             return None;
         }
         // Rate is milliwatts, signed (negative while discharging), stored in an unsigned field.
-        let mut rate = (s.Rate != UNKNOWN && s.Rate != 0).then(|| s.Rate as i32 as f32 / 1000.0);
+        let mut rate = (s.Rate != UNKNOWN && s.Rate != 0).then_some(s.Rate as i32 as f32 / 1000.0);
         let mut full = s.MaxCapacity;
         let mut design = None;
         let mut ups = false;
