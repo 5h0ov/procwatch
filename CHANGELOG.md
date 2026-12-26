@@ -7,6 +7,12 @@ What changed in each release. Downloads are on the
 
 _Nothing yet: changes since the last release are listed here until the next one._
 
+## 0.1.7 (2026-12-26)
+
+### Fixed
+- procwatch and pw start on a clean Windows. They needed Microsoft's Visual C++ runtime, which
+  many PCs have from other apps; without it they stopped with "VCRUNTIME140.dll was not found".
+
 ## 0.1.6 (2026-12-24)
 
 ### Added
