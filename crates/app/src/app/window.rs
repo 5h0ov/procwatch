@@ -128,6 +128,9 @@ pub(super) fn apply_backdrop(hwnd: isize, backdrop: settings::Backdrop, dark: bo
         settings::Backdrop::Blur if procwatch_platform::caps().plain_blur => Some(Blur::Plain),
         // Frosted: half the theme colour over the blur. (A fully transparent tint draws black.)
         settings::Backdrop::Blur | settings::Backdrop::Acrylic => Some(Blur::Acrylic([r, g, b, 0x80])),
+        // True colours: the theme's film comes from procwatch's own drawing (`theme::glass_palette`),
+        // so changing theme asks nothing of the compositor.
+        settings::Backdrop::Glass | settings::Backdrop::TintedGlass => Some(Blur::Plain),
         settings::Backdrop::Off | settings::Backdrop::Clear => None,
     };
     procwatch_platform::set_backdrop(hwnd, blur, dark);

@@ -220,7 +220,7 @@ pub fn hover(ui: &Ui, rect: Rect, vals: &[Option<f32>], max: f32, color: Color32
         at.x = x - 10.0 - size.x;
     }
     let bg = Rect::from_min_size(at, size);
-    layer.rect(bg, 5.0, p.card.gamma_multiply(1.0).to_opaque(), Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+    layer.rect(bg, 5.0, p.popup, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
     let v_h = value.size().y;
     layer.galley(bg.min + pad, value, p.text);
     layer.galley(bg.min + pad + egui::vec2(0.0, v_h), time, p.muted);

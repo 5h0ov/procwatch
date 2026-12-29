@@ -46,8 +46,18 @@ pub enum Backdrop {
     /// Blur of whatever is behind the window, no tint. (Earlier builds had a "Mica" option.)
     #[serde(alias = "Mica")]
     Blur,
-    /// Blur tinted with the accent colour.
+    /// Blur tinted with the theme's background.
     Acrylic,
+    /// Untinted blur, and panels drawn as light glass.
+    Glass,
+    /// Glass coloured with the accent.
+    TintedGlass,
+}
+
+impl Backdrop {
+    pub fn is_glass(self) -> bool {
+        matches!(self, Backdrop::Glass | Backdrop::TintedGlass)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

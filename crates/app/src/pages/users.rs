@@ -63,7 +63,7 @@ impl UsersPage {
 }
 
 fn user(ui: &mut Ui, s: &UserSession, rows: &[&ProcessRow], t: &Totals, single: bool, p: Palette) {
-    egui::Frame::NONE.fill(p.card).corner_radius(6).inner_margin(12.0).show(ui, |ui| {
+    crate::theme::panel_around(ui, 12.0, p, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
             ui.label(RichText::new(&s.user).size(16.0).color(p.text));

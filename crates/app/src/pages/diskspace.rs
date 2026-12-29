@@ -130,7 +130,7 @@ impl DiskSpacePage {
                 let used = v.total.saturating_sub(v.free);
                 let share = if v.total > 0 { used as f32 / v.total as f32 } else { 0.0 };
                 let label = format!("{} {}", v.root.display(), v.label);
-                let r = egui::Frame::NONE.fill(p.card).corner_radius(6).inner_margin(10.0).show(ui, |ui| {
+                let r = crate::theme::panel_around(ui, 10.0, p, |ui| {
                     ui.vertical(|ui| {
                         ui.set_width(200.0);
                         ui.label(RichText::new(label).color(p.text));
@@ -163,9 +163,9 @@ impl DiskSpacePage {
                             .size(12.0)
                             .color(p.muted),
                         );
-                    })
+                    });
                 });
-                if r.response.interact(Sense::click()).on_hover_text("Scan this drive").clicked() {
+                if r.interact(Sense::click()).on_hover_text("Scan this drive").clicked() {
                     self.start(v.root.clone(), ui.ctx());
                 }
             }

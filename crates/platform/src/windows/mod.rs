@@ -197,17 +197,18 @@ pub fn set_backdrop(hwnd: isize, blur: Option<crate::Blur>, dark: bool) {
         let Ok(user32) = GetModuleHandleA(s!("user32.dll")) else { return };
         let Some(f) = GetProcAddress(user32, s!("SetWindowCompositionAttribute")) else { return };
         let set: unsafe extern "system" fn(HWND, *mut CompositionData) -> i32 = std::mem::transmute(f);
-        let (state, [r, g, b, a]) = match blur {
-            None => (ACCENT_DISABLED, [0; 4]),
-            Some(crate::Blur::Plain) => (ACCENT_ENABLE_BLURBEHIND, [0; 4]),
-            Some(crate::Blur::Acrylic(tint)) => (ACCENT_ENABLE_ACRYLICBLURBEHIND, tint),
+        // With this flag Windows uses the tint, and also evens out the brightness of what's behind
+        // towards it, however faint the tint is: over a dark tint, white comes out dark grey.
+        const USE_TINT: i32 = 2;
+        let (state, flags, [r, g, b, a]) = match blur {
+            None => (ACCENT_DISABLED, USE_TINT, [0; 4]),
+            Some(crate::Blur::Plain) if plain_blur_supported() => (ACCENT_ENABLE_BLURBEHIND, USE_TINT, [0; 4]),
+            // Newer builds: acrylic without its tint is a plain blur.
+            Some(crate::Blur::Plain) => (ACCENT_ENABLE_ACRYLICBLURBEHIND, 0, [0; 4]),
+            Some(crate::Blur::Acrylic(tint)) => (ACCENT_ENABLE_ACRYLICBLURBEHIND, USE_TINT, tint),
         };
-        let mut accent = AccentPolicy {
-            state,
-            flags: 2, // use gradient_abgr as the tint
-            gradient_abgr: u32::from_le_bytes([r, g, b, a]),
-            animation_id: 0,
-        };
+        let mut accent =
+            AccentPolicy { state, flags, gradient_abgr: u32::from_le_bytes([r, g, b, a]), animation_id: 0 };
         let mut data = CompositionData {
             attribute: WCA_ACCENT_POLICY,
             data: &mut accent,

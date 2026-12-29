@@ -48,7 +48,7 @@ fn device_series(hist: &SystemHistory, name: &str) -> Vec<f32> {
 /// Draws the card. Returns true if the card is being dragged (to move the card).
 pub fn show(ui: &mut Ui, kind: CardKind, snap: &Snapshot, hist: &SystemHistory, p: Palette) -> bool {
     let rect = ui.max_rect();
-    ui.painter().rect(rect, 6.0, p.card, Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+    crate::theme::panel(ui.painter(), rect, p);
     let inner = rect.shrink(12.0);
     let ui = ui.new_child(egui::UiBuilder::new().max_rect(inner));
 
@@ -191,7 +191,7 @@ pub fn held(ui: &Ui, rect: egui::Rect, drag: &egui::Response, p: Palette) {
     {
         ui.painter().rect(
             rect.shrink(2.0),
-            6.0,
+            crate::theme::panel_radius(),
             p.accent.gamma_multiply(0.18),
             Stroke::new(1.5, p.accent),
             egui::StrokeKind::Inside,

@@ -131,7 +131,7 @@ pub(crate) fn watched() -> bool {
 /// What the OS blurs behind a window.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Blur {
-    /// Untinted blur (only where `caps().plain_blur`).
+    /// Untinted blur, in the true colours of what's behind (where `caps().plain_blur` or `acrylic`).
     Plain,
     /// Frosted blur with an RGBA tint.
     Acrylic([u8; 4]),
@@ -160,7 +160,7 @@ pub struct Caps {
     pub autostart: bool,
     /// There is a tray / notification area to put an icon in (`tray::show`).
     pub tray: bool,
-    /// `Blur::Plain` works (Windows 10 and early Windows 11 builds).
+    /// The OS has a plain blur of its own (Windows 10 and early Windows 11 builds).
     pub plain_blur: bool,
     /// `Blur::Acrylic` works.
     pub acrylic: bool,

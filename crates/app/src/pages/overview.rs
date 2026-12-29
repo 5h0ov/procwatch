@@ -89,7 +89,7 @@ impl Overview {
             Pane::Card(k) => card::show(ui, *k, snap, hist, p),
             Pane::ProcessList => {
                 let rect = ui.max_rect();
-                ui.painter().rect(rect, 6.0, p.card, egui::Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+                crate::theme::panel(ui.painter(), rect, p);
                 // The whole card drags, like the other cards. Registered before the list, so its
                 // search box, headers and rows keep their own clicks; empty spots drag the card.
                 let drag = ui.interact(rect, ui.scope_id().with("list-drag"), egui::Sense::drag());

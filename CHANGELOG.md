@@ -6,6 +6,8 @@ What changed in each release. Downloads are on the
 ## Unreleased
 
 ### Added
+- Two new backgrounds, Glass and Tinted glass (Settings → Appearance): what's behind the window
+  shows through blurred, in brighter colours than Acrylic, and cards look like clear panels.
 - Health, temperature, data written and powered-on time for some external SSDs, such as SanDisk
   Extreme and Samsung T7 and T9 models. It needs administrator, and the disk's page says so. Other
   USB drives say "Not reported over USB" instead of leaving the row out.

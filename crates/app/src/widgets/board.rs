@@ -307,8 +307,8 @@ impl<P: Clone + PartialEq + Serialize + DeserializeOwned> Board<P> {
             let ghost = Rect::from_min_size(pos - (grab - src.min) * scale, src.size() * scale);
             painter.rect(
                 ghost,
-                6.0,
-                p.card.gamma_multiply(0.85),
+                crate::theme::panel_radius(),
+                p.popup.gamma_multiply(0.85),
                 egui::Stroke::new(1.5, p.accent.gamma_multiply(0.8)),
                 egui::StrokeKind::Inside,
             );
@@ -544,7 +544,7 @@ impl<P> Behavior<P> for BoardBehavior<'_, P> {
             Frame::Titled(title) => {
                 let p = self.p;
                 let rect = ui.max_rect();
-                ui.painter().rect(rect, 6.0, p.card, egui::Stroke::new(1.0, p.border), egui::StrokeKind::Inside);
+                crate::theme::panel(ui.painter(), rect, p);
                 // Untitled panes (their content speaks for itself) keep a slim strip to drag by.
                 let bar_h = if title.is_empty() { 12.0 } else { TITLE_H };
                 let bar = egui::Rect::from_min_size(rect.min, egui::vec2(rect.width(), bar_h));

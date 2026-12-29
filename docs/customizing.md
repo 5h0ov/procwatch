@@ -20,6 +20,10 @@ Pick a swatch under **Appearance → Theme**:
 - **Clear**: see-through, set by the **Transparency** slider.
 - **Blur** and **Acrylic** (blur tinted with the theme), where your version of Windows supports
   them.
+- **Glass**: whatever is behind the window, blurred but in its own colours (Acrylic mutes them),
+  with cards drawn as clear panels. **Tinted glass** adds your theme's accent colour. Both work
+  with every theme, where Acrylic is supported. A thin layer of the theme's colour always stays, so
+  text is readable over a bright window.
 
 ## Arranging cards
 

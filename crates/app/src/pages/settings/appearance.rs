@@ -28,12 +28,17 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
             }
             if caps.acrylic {
                 choices.push((Backdrop::Acrylic, "Acrylic"));
+                choices.push((Backdrop::Glass, "Glass"));
+                choices.push((Backdrop::TintedGlass, "Tinted glass"));
             }
             // A saved Blur where plain blur doesn't exist is drawn as Acrylic; show it that way.
             if s.backdrop == Backdrop::Blur && !caps.plain_blur {
                 s.backdrop = Backdrop::Acrylic;
             }
-            segmented(ui, &mut s.backdrop, choices);
+            // Coming from Opaque, the slider is at solid, and glass would look like nothing changed.
+            if segmented(ui, &mut s.backdrop, choices) && s.backdrop.is_glass() && s.opacity > 0.5 {
+                s.opacity = 0.2;
+            }
         });
         ui.end_row();
         // Shown as transparency (0% = solid), stored as opacity.

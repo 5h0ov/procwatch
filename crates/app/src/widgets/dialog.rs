@@ -120,7 +120,7 @@ fn frame(
 ) -> bool {
     let mut x_clicked = false;
     let card = Frame::NONE
-        .fill(p.card.to_opaque())
+        .fill(p.popup)
         .stroke(Stroke::new(1.0, p.border))
         .corner_radius(CornerRadius::same(16))
         .shadow(egui::Shadow { offset: [0, 8], blur: 28, spread: 0, color: Color32::from_black_alpha(90) });

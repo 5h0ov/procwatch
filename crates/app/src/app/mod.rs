@@ -166,7 +166,7 @@ impl App {
             window::apply_backdrop(hwnd, backdrop, dark);
         }
         if self.applied_theme != Some(wanted) {
-            theme::apply(ui.ctx(), wanted.0, wanted.1, wanted.2, opacity);
+            theme::apply(ui.ctx(), wanted.0, wanted.1, wanted.2, opacity, wanted.4);
             // The OS blur only depends on its kind and light/dark, not on the transparency slider or
             // the colours (procwatch draws those itself). Asked again only when one of those two
             // changes: re-applying it on every step of a slider drag sent the compositor and the

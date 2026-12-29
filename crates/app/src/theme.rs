@@ -1,13 +1,15 @@
 //! Colours and fonts. Neutral greys, one accent colour (charts and the selected item only),
 //! no shadows or gradients.
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
-use procwatch_core::settings::{Theme, ThemePreset};
+use procwatch_core::settings::{Backdrop, Theme, ThemePreset};
 
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub bg: Color32,
     pub sidebar: Color32,
     pub card: Color32,
+    /// `card` for things that float over other content (tooltips, dialogs): never see-through.
+    pub popup: Color32,
     pub border: Color32,
     pub text: Color32,
     pub muted: Color32,
@@ -17,6 +19,13 @@ pub struct Palette {
 
 /// Background opacity (1.0 = solid). Set by `apply`; read by every palette lookup.
 static OPACITY_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3F80_0000); // 1.0
+
+/// 0: flat panels. 1: glass. 2: glass coloured with the accent. Set by `apply`.
+static GLASS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn glass() -> u8 {
+    GLASS.load(std::sync::atomic::Ordering::Relaxed)
+}
 
 fn opacity() -> f32 {
     f32::from_bits(OPACITY_BITS.load(std::sync::atomic::Ordering::Relaxed))
@@ -61,6 +70,9 @@ pub fn text_on(fill: Color32) -> Color32 {
 pub fn palette(dark: bool, accent: [u8; 3]) -> Palette {
     let p = base_palette(dark, accent);
     let o = opacity();
+    if glass() > 0 {
+        return glass_palette(p, dark, o, glass() == 2);
+    }
     // Only backgrounds fade; text, borders and the accent stay solid so everything stays readable.
     // The page (and sidebar) take the chosen opacity. Cards and hover highlights sit on the page and
     // add only a little, so the total is the same everywhere and the window doesn't turn solid.
@@ -74,6 +86,78 @@ pub fn palette(dark: bool, accent: [u8; 3]) -> Palette {
         // Lines fade too (never fully), or they stand out as hard strokes over what's behind.
         border: with_alpha(p.border, 0.3 + 0.7 * o),
         ..p
+    }
+}
+
+/// The blur shows through a thin film of the theme's background, and panels lighten it (or, in a
+/// light theme, whiten it) instead of covering it with a colour of their own.
+fn glass_palette(p: Palette, dark: bool, o: f32, tinted: bool) -> Palette {
+    // Never less film than this, or text is lost over a white window (or, in a light theme, a black one).
+    let film = GLASS_FILM + (1.0 - GLASS_FILM) * o;
+    let (panel, edge, hover) = if dark { (0.07, 0.18, 0.14) } else { (0.34, 0.70, 0.60) };
+    let tint = |c: Color32| if tinted { c.lerp_to_gamma(p.accent, if dark { 0.45 } else { 0.35 }) } else { c };
+    let white = |a| with_alpha(Color32::WHITE, a);
+    let text = p.text.lerp_to_gamma(if dark { Color32::WHITE } else { Color32::BLACK }, 0.6);
+    Palette {
+        bg: with_alpha(tint(p.bg), film),
+        sidebar: with_alpha(tint(p.sidebar), (film + 0.12).min(1.0)),
+        card: white(panel),
+        popup: tint(p.popup),
+        hover: white(hover),
+        border: white(edge),
+        // Greys that are easy to read on a flat colour get lost over a moving background.
+        text,
+        muted: p.muted.lerp_to_gamma(text, 0.55),
+        ..p
+    }
+}
+
+const GLASS_FILM: f32 = 0.50;
+
+/// A panel's background (every card on every page). Glass also gets a bright line along its top
+/// edge, where light catches it.
+pub fn panel(painter: &egui::Painter, rect: egui::Rect, p: Palette) {
+    painter.add(panel_shape(rect, p));
+}
+
+/// A panel as big as what `add` draws in it, for cards that aren't given a size.
+pub fn panel_around(ui: &mut egui::Ui, margin: f32, p: Palette, add: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    let behind = ui.painter().add(egui::Shape::Noop);
+    let r = egui::Frame::NONE.inner_margin(margin).show(ui, add).response;
+    ui.painter().set(behind, panel_shape(r.rect, p));
+    r
+}
+
+fn panel_shape(rect: egui::Rect, p: Palette) -> egui::Shape {
+    let r = panel_radius();
+    let edge = Stroke::new(1.0, p.border);
+    let mut shapes = vec![egui::epaint::RectShape::new(rect, r, p.card, edge, egui::StrokeKind::Inside).into()];
+    if glass() > 0 {
+        let y = rect.top() + 0.5;
+        let (a, b) = (rect.left() + r, rect.right() - r);
+        let mid = (a + b) / 2.0;
+        // Brightest in the middle and gone by the corners, so it reads as a reflection.
+        let shine = with_alpha(Color32::WHITE, 0.45);
+        let mut m = egui::Mesh::default();
+        for (x, c) in [(a, Color32::TRANSPARENT), (mid, shine), (b, Color32::TRANSPARENT)] {
+            m.colored_vertex(egui::pos2(x, y - 0.5), c);
+            m.colored_vertex(egui::pos2(x, y + 0.5), c);
+        }
+        for i in [0, 2] {
+            m.add_triangle(i, i + 1, i + 2);
+            m.add_triangle(i + 1, i + 2, i + 3);
+        }
+        shapes.push(m.into());
+    }
+    egui::Shape::Vec(shapes)
+}
+
+/// How round a panel's corners are.
+pub fn panel_radius() -> f32 {
+    if glass() > 0 {
+        12.0
+    } else {
+        6.0
     }
 }
 
@@ -92,6 +176,7 @@ fn preset_palette(t: ThemePreset) -> Option<Palette> {
         bg: c(v[0]),
         sidebar: c(v[1]),
         card: c(v[2]),
+        popup: c(v[2]),
         border: c(v[3]),
         text: c(v[4]),
         muted: c(v[5]),
@@ -138,6 +223,7 @@ pub fn default_palette(dark: bool, accent: [u8; 3]) -> Palette {
             bg: Color32::from_rgb(0x1E, 0x1F, 0x22),
             sidebar: Color32::from_rgb(0x19, 0x1A, 0x1C),
             card: Color32::from_rgb(0x24, 0x25, 0x29),
+            popup: Color32::from_rgb(0x24, 0x25, 0x29),
             border: Color32::from_rgb(0x30, 0x32, 0x37),
             text: Color32::from_rgb(0xE4, 0xE5, 0xE8),
             muted: Color32::from_rgb(0x9A, 0x9C, 0xA3),
@@ -149,6 +235,7 @@ pub fn default_palette(dark: bool, accent: [u8; 3]) -> Palette {
             bg: Color32::from_rgb(0xF7, 0xF7, 0xF8),
             sidebar: Color32::from_rgb(0xEE, 0xEF, 0xF1),
             card: Color32::WHITE,
+            popup: Color32::WHITE,
             border: Color32::from_rgb(0xDD, 0xDE, 0xE2),
             text: Color32::from_rgb(0x1D, 0x1E, 0x21),
             muted: Color32::from_rgb(0x6A, 0x6D, 0x75),
@@ -201,7 +288,20 @@ fn visuals(p: Palette, dark: bool) -> Visuals {
 }
 
 /// `opacity` is the window background opacity: 1.0 solid, lower lets the backdrop show through.
-pub fn apply(ctx: &egui::Context, theme: Theme, preset: ThemePreset, accent: [u8; 3], opacity: f32) {
+pub fn apply(
+    ctx: &egui::Context,
+    theme: Theme,
+    preset: ThemePreset,
+    accent: [u8; 3],
+    opacity: f32,
+    backdrop: Backdrop,
+) {
+    let glass = match backdrop {
+        Backdrop::Glass => 1,
+        Backdrop::TintedGlass => 2,
+        _ => 0,
+    };
+    GLASS.store(glass, std::sync::atomic::Ordering::Relaxed);
     PRESET.store(ThemePreset::ALL.iter().position(|t| *t == preset).unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
     OPACITY_BITS.store(opacity.clamp(0.0, 1.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
     // An app, not a document: labels shouldn't select like text on a web page.
@@ -235,8 +335,9 @@ pub fn apply(ctx: &egui::Context, theme: Theme, preset: ThemePreset, accent: [u8
     // Popups (tooltips, menus) float over other content, so they stay solid at any transparency:
     // a see-through tooltip shows the table text behind it through its own.
     for dark in [true, false] {
-        let mut v = visuals(palette(dark, accent), dark);
-        v.window_fill = base_palette(dark, accent).card;
+        let p = palette(dark, accent);
+        let mut v = visuals(p, dark);
+        v.window_fill = p.popup;
         ctx.set_visuals_of(if dark { egui::Theme::Dark } else { egui::Theme::Light }, v);
     }
     // A preset has its own light or dark mode; Default follows the Theme setting.
