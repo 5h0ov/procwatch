@@ -144,6 +144,25 @@ pub struct Disk {
     pub written_bytes: Option<u64>,
     /// Hours the drive has been powered on, by its own count.
     pub power_on_hours: Option<u64>,
+    /// Why a USB drive has no health reading, when it hasn't.
+    pub health_gap: Option<HealthGap>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HealthGap {
+    /// It can be read, by an administrator.
+    NeedsAdmin,
+    /// The drive's USB chip doesn't pass it on, or in a way procwatch doesn't know.
+    NotOverUsb,
+}
+
+impl HealthGap {
+    pub fn label(self) -> &'static str {
+        match self {
+            HealthGap::NeedsAdmin => "Needs administrator",
+            HealthGap::NotOverUsb => "Not reported over USB",
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Default)]

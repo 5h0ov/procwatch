@@ -49,6 +49,9 @@ One page per physical disk.
 - Type (for example `SSD (NVMe)`), capacity, formatted size, system disk, interface.
 - Where the drive reports them: temperature, health (the drive's own wear count, shown as what's
   left), data written, powered-on time and firmware.
+- Drives in a USB case don't pass these on in a standard way. As administrator, procwatch can read
+  them from some external SSDs, such as SanDisk Extreme and Samsung T7 and T9 models. Other USB
+  drives show "Not reported over USB".
 
 ## Network
 

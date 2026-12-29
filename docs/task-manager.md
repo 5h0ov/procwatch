@@ -40,5 +40,6 @@ ending another user's process), it asks for permission for that action only.
 
 - The [Network column](processes.md#network) and per-app network in `pw`.
 - Fan speeds on laptops that only give them to administrators.
+- [Health and temperature](hardware.md) of some external SSDs.
 - Actions on processes and services that belong to the system or other users, without a prompt
   each time.

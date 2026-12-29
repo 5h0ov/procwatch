@@ -2,11 +2,11 @@
 //! firmware, size, type and bus from storage queries that need no access rights (so no admin);
 //! formatted size, system disk and page file by mapping drive letters onto disks.
 use super::pdh::Query;
-use procwatch_core::hardware::Disk;
+use procwatch_core::hardware::{Disk, HealthGap};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use windows::core::{w, PCWSTR};
-use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{CloseHandle, GENERIC_READ, GENERIC_WRITE, HANDLE};
 use windows::Win32::Storage::FileSystem::{
     CreateFileW, FILE_FLAGS_AND_ATTRIBUTES, FILE_SHARE_READ, FILE_SHARE_WRITE, IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS,
     OPEN_EXISTING,
@@ -25,6 +25,8 @@ const RESPONSE: usize = 3;
 const REFRESH_STATIC: Duration = Duration::from_secs(30);
 // Drive temperatures move slowly; one query per disk every few seconds keeps the tick cheap.
 const REFRESH_TEMP: Duration = Duration::from_secs(5);
+// A direct command to the drive (see `usb_health`), so asked far less often.
+const REFRESH_USB: Duration = Duration::from_secs(60);
 
 #[derive(Clone)]
 struct Static {
@@ -34,9 +36,19 @@ struct Static {
     bus: Option<&'static str>,
     firmware: Option<String>,
     external: Option<bool>,
-    /// NVMe health log: (life used %, bytes written, power-on hours). Changes slowly, so it's read
-    /// with the rest of the static facts.
-    health: Option<(u8, u64, u64)>,
+    /// NVMe health log. Changes slowly, so it's read with the rest of the static facts.
+    health: Option<Health>,
+    /// A USB drive whose health `usb_health` knows how to ask for.
+    usb_health: bool,
+}
+
+/// From an NVMe drive's health log.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Health {
+    life_used: u8,
+    written: u64,
+    hours: u64,
+    temp_c: Option<f32>,
 }
 
 /// What the drive letters say about one disk.
@@ -55,6 +67,9 @@ pub struct DiskReader {
     info_at: Option<Instant>,
     temps: HashMap<u32, f32>,
     temps_at: Option<Instant>,
+    /// USB drives asked for their health: when, and the answer. A drive that didn't answer isn't
+    /// asked again until it's unplugged (which drops it from here).
+    usb: HashMap<u32, (Instant, Option<Health>)>,
 }
 
 impl DiskReader {
@@ -66,7 +81,15 @@ impl DiskReader {
             // Task Manager's "Average response time" is this counter, in ms.
             r"\PhysicalDisk(*)\Avg. Disk sec/Transfer",
         ]);
-        Self { q, info: HashMap::new(), placement: None, info_at: None, temps: HashMap::new(), temps_at: None }
+        Self {
+            q,
+            info: HashMap::new(),
+            placement: None,
+            info_at: None,
+            temps: HashMap::new(),
+            temps_at: None,
+            usb: HashMap::new(),
+        }
     }
 
     pub fn sample(&mut self) -> Vec<Disk> {
@@ -105,6 +128,15 @@ impl DiskReader {
             self.temps = disks.keys().filter_map(|&n| Some((n, temperature(n)?))).collect();
             self.temps_at = Some(Instant::now());
         }
+        let elevated = crate::caps().elevated;
+        let every_usb = if crate::watched() { REFRESH_USB } else { REFRESH_USB * 5 };
+        self.usb.retain(|n, _| disks.contains_key(n));
+        for (&n, _) in self.info.iter().filter(|(_, s)| elevated && s.usb_health) {
+            if self.usb.get(&n).is_none_or(|(at, h)| h.is_some() && at.elapsed() >= every_usb) {
+                let health = super::usb_health::read(n).and_then(|log| parse_health(&log));
+                self.usb.insert(n, (Instant::now(), health));
+            }
+        }
         let mut out: Vec<Disk> = disks
             .into_iter()
             .map(|(n, mut d)| {
@@ -116,9 +148,14 @@ impl DiskReader {
                     d.bus = s.bus;
                     d.firmware = s.firmware.clone();
                     d.external = s.external;
-                    if let Some((used, written, hours)) = s.health {
+                    let usb = self.usb.get(&n).and_then(|u| u.1);
+                    if let Some(h) = s.health.or(usb) {
                         (d.life_used_percent, d.written_bytes, d.power_on_hours) =
-                            (Some(used), Some(written), Some(hours));
+                            (Some(h.life_used), Some(h.written), Some(h.hours));
+                        d.temp_c = h.temp_c;
+                    } else if s.bus == Some("USB") {
+                        d.health_gap =
+                            Some(if s.usb_health && !elevated { HealthGap::NeedsAdmin } else { HealthGap::NotOverUsb });
                     }
                 }
                 if let Some(map) = &self.placement {
@@ -128,7 +165,9 @@ impl DiskReader {
                     d.system_disk = Some(p.system);
                     d.page_file = Some(p.page_file);
                 }
-                d.temp_c = self.temps.get(&n).copied();
+                // The standard sensor query is asked most often; the health log's reading fills in for
+                // drives that don't answer it.
+                d.temp_c = self.temps.get(&n).copied().or(d.temp_c);
                 d
             })
             .collect();
@@ -166,11 +205,28 @@ fn ioctl(h: HANDLE, code: u32, input: &[u8], out: &mut [u8]) -> Option<usize> {
 
 /// Opens a disk or volume with zero access rights: enough for these queries, and needs no admin.
 fn open(path: &str) -> Option<Handle> {
+    open_with(path, 0)
+}
+
+/// Opens disk `n` for direct commands (see `usb_health`). Administrators only.
+pub(super) fn open_for_commands(n: u32) -> Option<Handle> {
+    open_with(&format!(r"\\.\PhysicalDrive{n}"), (GENERIC_READ | GENERIC_WRITE).0)
+}
+
+/// The disk number behind a device path (STORAGE_DEVICE_NUMBER: DeviceNumber at 4).
+pub(super) fn device_number(path: &str, code: u32) -> Option<u32> {
+    let h = open(path)?;
+    let mut out = [0u8; 12];
+    ioctl(h.0, code, &[], &mut out).filter(|&l| l >= 8)?;
+    u32_at(&out, 4)
+}
+
+fn open_with(path: &str, access: u32) -> Option<Handle> {
     let path = wide(path);
     let h = unsafe {
         CreateFileW(
             PCWSTR(path.as_ptr()),
-            0,
+            access,
             FILE_SHARE_READ | FILE_SHARE_WRITE,
             None,
             OPEN_EXISTING,
@@ -182,7 +238,7 @@ fn open(path: &str) -> Option<Handle> {
     Some(Handle(h))
 }
 
-struct Handle(HANDLE);
+pub(super) struct Handle(pub(super) HANDLE);
 
 impl Drop for Handle {
     fn drop(&mut self) {
@@ -247,6 +303,7 @@ fn static_info(n: u32) -> Static {
         firmware: None,
         external: None,
         health: nvme_health(n),
+        usb_health: false,
     };
     let Some(h) = open(&format!(r"\\.\PhysicalDrive{n}")) else { return s };
     let mut buf = vec![0u8; 1024];
@@ -261,6 +318,7 @@ fn static_info(n: u32) -> Static {
         s.firmware = string_at(b, u32_at(b, 20));
         media_removable = b.get(10).map(|&r| r != 0);
         s.bus = u32_at(b, 28).and_then(bus_name);
+        s.usb_health = s.bus == Some("USB") && s.health.is_none() && super::usb_health::supported(n);
     }
     // External: the drive itself can be unplugged. RemovableMedia alone means the media comes out
     // of the drive (an SD card, a disc), so a USB SSD read "No". STORAGE_HOTPLUG_INFO's
@@ -289,10 +347,9 @@ fn static_info(n: u32) -> Static {
     s
 }
 
-/// An NVMe drive's health log (log page 2, the one CrystalDiskInfo reads): (percentage of rated
-/// life used, bytes written, power-on hours). Readable without administrator rights. `None` for
+/// An NVMe drive's health log (log page 2, the one CrystalDiskInfo reads). Readable without administrator rights. `None` for
 /// drives that aren't NVMe or USB bridges that don't pass the query on.
-fn nvme_health(n: u32) -> Option<(u8, u64, u64)> {
+fn nvme_health(n: u32) -> Option<Health> {
     let h = open(&format!(r"\\.\PhysicalDrive{n}"))?;
     // STORAGE_PROPERTY_QUERY (PropertyId, QueryType) then STORAGE_PROTOCOL_SPECIFIC_DATA (40 bytes)
     // asking for the 512-byte log right after it.
@@ -311,12 +368,23 @@ fn nvme_health(n: u32) -> Option<(u8, u64, u64)> {
     // STORAGE_PROTOCOL_DATA_DESCRIPTOR: Version, Size, then the protocol struct whose
     // ProtocolDataOffset (at +16) is counted from that struct's start.
     let off = HDR + u32_at(&buf, HDR + 16)? as usize;
-    let log = buf.get(off..len.min(off + 512))?;
-    let used = *log.get(5)?;
+    parse_health(buf.get(off..len.min(off + 512))?)
+}
+
+/// The fields shown from an NVMe health log. `None` for an all-zero one: some USB chips answer
+/// "fine" without passing the question on, which would read as a brand-new drive.
+fn parse_health(log: &[u8]) -> Option<Health> {
+    if log.iter().all(|&b| b == 0) {
+        return None;
+    }
+    let life_used = *log.get(5)?;
     // Data units are thousands of 512-byte blocks (the low 8 of their 16 bytes are plenty).
     let written = log.get(48..56).map(|x| u64::from_le_bytes(x.try_into().unwrap()))?.saturating_mul(512_000);
     let hours = log.get(128..136).map(|x| u64::from_le_bytes(x.try_into().unwrap()))?;
-    Some((used, written, hours))
+    // Kelvin; 0 is "no sensor".
+    let kelvin = u16::from_le_bytes([*log.get(1)?, *log.get(2)?]);
+    let temp_c = (274..423).contains(&kelvin).then_some(kelvin as f32 - 273.0);
+    Some(Health { life_used, written, hours, temp_c })
 }
 
 /// The drive's own sensor (STORAGE_TEMPERATURE_DATA_DESCRIPTOR, first TemperatureInfo entry's
@@ -420,6 +488,17 @@ mod tests {
         assert_eq!(disk_number("0 C: D:"), Some(0));
         assert_eq!(disk_number("1"), Some(1));
         assert_eq!(disk_number("_Total"), None);
+    }
+
+    // A USB chip that answers "fine" with an empty log would show a worn drive as "100% life left".
+    #[test]
+    fn empty_health_log_is_no_reading() {
+        assert_eq!(super::parse_health(&[0; 512]), None);
+        let mut log = [0; 512];
+        log[1..3].copy_from_slice(&313u16.to_le_bytes());
+        log[5] = 2;
+        let h = super::parse_health(&log).unwrap();
+        assert_eq!((h.life_used, h.temp_c), (2, Some(40.0)));
     }
 
     // Bug: a volume spanning two disks (dynamic/Storage Spaces) counted its full size on both,

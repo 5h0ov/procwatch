@@ -114,6 +114,7 @@ mod pdh;
 mod services;
 mod shell;
 mod thermal;
+mod usb_health;
 mod users;
 pub use hardware::hardware_source;
 

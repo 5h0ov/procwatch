@@ -5,7 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Added
+- Health, temperature, data written and powered-on time for some external SSDs, such as SanDisk
+  Extreme and Samsung T7 and T9 models. It needs administrator, and the disk's page says so. Other
+  USB drives say "Not reported over USB" instead of leaving the row out.
 
 ## 0.1.7 (2026-12-26)
 

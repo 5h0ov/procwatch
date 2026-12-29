@@ -299,6 +299,7 @@ fn sys(o: &Options, snap: &Snapshot) -> String {
         facts.extend(d.page_file.filter(|&v| v).map(|_| "page file".to_string()));
         facts.extend(d.external.filter(|&v| v).map(|_| "external".to_string()));
         facts.extend(d.life_used_percent.map(|u| format!("{}% life left", 100u8.saturating_sub(u))));
+        facts.extend(d.health_gap.map(|g| format!("health: {}", g.label().to_lowercase().replace("usb", "USB"))));
         facts.extend(d.written_bytes.map(|w| format!("{:.1} TB written", w as f64 / 1e12)));
         facts.extend(d.firmware.as_ref().map(|f| format!("firmware {f}")));
         facts.extend(d.temp_c.map(|t| format!("{t:.0} °C")));

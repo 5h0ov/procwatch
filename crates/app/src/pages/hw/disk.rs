@@ -4,7 +4,7 @@ use crate::format;
 use crate::theme::Palette;
 use crate::widgets::chart::fmt;
 use egui::Ui;
-use procwatch_core::hardware::Disk;
+use procwatch_core::hardware::{Disk, HealthGap};
 use procwatch_core::history::SystemHistory;
 use procwatch_core::model::Snapshot;
 
@@ -76,6 +76,9 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
             if let Some(u) = d.life_used_percent {
                 items.push(("Health", format!("{}% life left", 100u8.saturating_sub(u))));
             }
+            if let Some(g) = d.health_gap {
+                items.push(("Health", g.label().into()));
+            }
             // Decimal TB: drives are rated for endurance that way ("300 TBW").
             if let Some(w) = d.written_bytes {
                 items.push(("Written", format!("{:.1} TB", w as f64 / 1e12)));
@@ -83,7 +86,14 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
             if let Some(h) = d.power_on_hours {
                 items.push(("Powered on", format!("{} hours", format::thousands(h))));
             }
-            facts(ui, "disk-facts", &items, p);
+            if d.health_gap == Some(HealthGap::NeedsAdmin) && procwatch_platform::caps().can_elevate {
+                // Under the facts, with its own strip of the tile so they never cover it.
+                let size = egui::vec2(ui.available_width(), (ui.available_height() - 36.0).max(35.0));
+                ui.allocate_ui(size, |ui| facts(ui, "disk-facts", &items, p));
+                crate::pages::settings::restart_as_admin_button(ui, id);
+            } else {
+                facts(ui, "disk-facts", &items, p);
+            }
         }
         HwPane::DiskActive => {
             let s = series(h, &format!("disk:{id}/active"));
