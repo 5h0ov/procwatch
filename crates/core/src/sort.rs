@@ -146,7 +146,7 @@ fn compare(a: &TreeNode, b: &TreeNode, key: SortKey, dir: SortDir) -> Ordering {
             flip,
         ),
         SortKey::Gpu => opt(a.totals.gpu_percent, b.totals.gpu_percent, flip),
-        SortKey::GpuMemory => opt(a.totals.gpu_dedicated, b.totals.gpu_dedicated, flip),
+        SortKey::GpuMemory => opt(a.totals.gpu_memory, b.totals.gpu_memory, flip),
         SortKey::GpuEngine => text(a.row.gpu_engine.as_deref(), b.row.gpu_engine.as_deref(), flip),
         SortKey::Network => opt(a.totals.net_bps, b.totals.net_bps, flip),
     }

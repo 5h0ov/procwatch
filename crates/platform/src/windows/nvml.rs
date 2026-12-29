@@ -30,24 +30,15 @@ impl NvmlReader {
         }
     }
 
-    /// Fills power, clocks and fan for NVIDIA GPUs, matched by name in order. Leaves fields that
-    /// Windows already provided (like temperature) alone unless they're missing.
+    /// Fills power, clocks and fan for NVIDIA GPUs, matched by where they sit on the PCI bus. Leaves
+    /// fields that Windows already provided (like temperature) alone unless they're missing.
     pub fn fill(&self, gpus: &mut [Gpu]) {
-        let Ok(count) = self.nvml.device_count() else { return };
-        let mut nvidia: Vec<&mut Gpu> = gpus.iter_mut().filter(|g| g.name.contains("NVIDIA")).collect();
-        // NVML orders by PCI bus, Windows by its own order, so pairing is only certain with one
-        // NVIDIA GPU. With several, leave the extras empty rather than show another card's numbers.
-        // (Matching by PCI address would lift this.)
-        if count != 1 || nvidia.len() != 1 {
-            return;
-        }
-        for i in 0..count {
-            let Ok(d) = self.nvml.device_by_index(i) else { continue };
-            let Some(g) = nvidia.pop() else { return };
-            // Switched off: asking would wake it (costing battery) just to read an idle card.
-            if g.powered_off {
-                continue;
-            }
+        // Switched off: asking would wake it (costing battery) just to read an idle card.
+        for g in gpus.iter_mut().filter(|g| is_nvidia(g) && !g.powered_off) {
+            let Some(at) = g.pci else { continue };
+            // Windows puts the PCI segment (NVML's "domain") above the 8-bit bus number.
+            let id = format!("{:08X}:{:02X}:{:02X}.{}", at.bus >> 8, at.bus & 0xff, at.device, at.function);
+            let Ok(d) = self.nvml.device_by_pci_bus_id(id) else { continue };
             g.power_w = d.power_usage().ok().map(|mw| mw as f32 / 1000.0);
             g.core_mhz = d.clock_info(Clock::Graphics).ok();
             g.mem_mhz = d.clock_info(Clock::Memory).ok();
@@ -57,6 +48,10 @@ impl NvmlReader {
             }
         }
     }
+}
+
+pub fn is_nvidia(g: &Gpu) -> bool {
+    g.name.contains("NVIDIA")
 }
 
 #[cfg(test)]

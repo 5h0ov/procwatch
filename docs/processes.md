@@ -88,7 +88,8 @@ Actions that need administrator rights ask for permission and try again.
 ## GPU
 
 The **GPU** column shows which GPU an app is using and how much, for example `GPU 1  6.3%`.
-**GPU memory** and **GPU engine** are available as extra columns.
+**GPU memory** and **GPU engine** are available as extra columns. GPU memory is a graphics card's own
+memory, plus the main memory used by integrated graphics.
 
 ## Power (Est.)
 

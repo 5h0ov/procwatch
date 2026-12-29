@@ -33,7 +33,7 @@ pub(super) fn cell(
     let pow = if use_totals { n.totals.power_watts } else { n.row.power_watts };
     let disk = if use_totals { n.totals.disk_bps } else { n.row.disk_bps };
     let gpu = if use_totals { n.totals.gpu_percent } else { n.row.gpu_percent };
-    let gpu_mem = if use_totals { n.totals.gpu_dedicated } else { n.row.gpu_dedicated };
+    let gpu_mem = if use_totals { n.totals.gpu_memory } else { n.row.gpu_memory };
     let bytes = |v: Option<u64>| format::bytes(v, s.units.binary_names);
     match c {
         Column::Name => name(ui, r, cache, p, toggle, use_totals),

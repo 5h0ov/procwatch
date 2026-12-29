@@ -91,7 +91,7 @@ impl Collector {
                                     .collect::<Vec<_>>(),
                                 &hw.per_process_gpu,
                             );
-                            let gpu = per_process_gpu(&hw.per_process_gpu);
+                            let gpu = per_process_gpu(&hw);
                             for r in &mut rows {
                                 // CPU share plus any GPU share. A GPU share alone (no CPU sensor) still counts.
                                 let gpu_w = gpu_watts.get(&r.pid).copied();
@@ -100,13 +100,12 @@ impl Collector {
                                     (None, g) => g,
                                 };
                                 r.role = roles.get(r.pid, r.start_time, &r.name, r.cmdline.as_deref());
-                                if let Some((pct, ded, sh, engine)) = gpu.get(&r.pid) {
-                                    (r.gpu_percent, r.gpu_dedicated, r.gpu_shared) =
-                                        (Some(*pct), Some(*ded), Some(*sh));
+                                if let Some((pct, memory, engine)) = gpu.get(&r.pid) {
+                                    (r.gpu_percent, r.gpu_memory) = (Some(*pct), Some(*memory));
                                     r.gpu_engine = Some(engine.clone());
                                 } else if hw.gpu_usage_read {
                                     // GPUs are readable and this process isn't using one.
-                                    (r.gpu_percent, r.gpu_dedicated, r.gpu_shared) = (Some(0.0), Some(0), Some(0));
+                                    (r.gpu_percent, r.gpu_memory) = (Some(0.0), Some(0));
                                 }
                             }
                             let live: std::collections::HashSet<(u32, Option<u64>)> =
@@ -197,25 +196,25 @@ pub struct Sources {
 
 /// Per PID: the busiest GPU's % (like Task Manager; summing GPUs could pass 100%) and memory summed.
 fn per_process_gpu(
-    list: &[crate::hardware::ProcessGpu],
-) -> std::collections::HashMap<crate::model::Pid, (f32, u64, u64, String)> {
+    hw: &crate::hardware::HardwareSample,
+) -> std::collections::HashMap<crate::model::Pid, (f32, u64, String)> {
     let mut out = std::collections::HashMap::new();
-    for g in list {
-        let e = out.entry(g.pid).or_insert((0.0f32, 0u64, 0u64, String::new()));
+    for g in &hw.per_process_gpu {
+        let kind = hw.gpus.iter().find(|x| x.id == g.gpu_id).map(|x| x.kind).unwrap_or_default();
+        let e = out.entry(g.pid).or_insert((0.0f32, 0u64, String::new()));
         // The busiest GPU wins, and names the engine ("GPU 1 - 3D", Task Manager's GPU engine).
-        if g.percent > e.0 || e.3.is_empty() {
+        if g.percent > e.0 || e.2.is_empty() {
             e.0 = e.0.max(g.percent);
-            e.3 = format!("GPU {} - {}", g.gpu_index, g.engine);
+            e.2 = format!("GPU {} - {}", g.gpu_index, g.engine);
         }
-        e.1 += g.dedicated;
-        e.2 += g.shared;
+        e.1 += kind.memory(Some(g.dedicated), Some(g.shared)).unwrap_or(0);
     }
     out
 }
 
 /// Values charted on the hardware pages, by series name. Names are documented here because the
 /// pages look them up: `cpu/total`, `mem/used`, `mem/commit`, `power/package`, `power/cores`, `power/igpu`, `power/total`, `power/idle`, `cpu/<i>`, `cpu/<i>/mhz`, `cpu/temp`, `gpu:<id>/busy`, `gpu:<id>/<engine>`,
-/// `gpu:<id>/dedicated`, `gpu:<id>/temp`, `gpu:<id>/power`, `disk:<id>/read`, `disk:<id>/write`,
+/// `gpu:<id>/memory`, `gpu:<id>/temp`, `gpu:<id>/power`, `disk:<id>/read`, `disk:<id>/write`,
 /// `disk:<id>/active`, `nic:<id>/send`, `nic:<id>/recv`, `battery/rate`, `battery/percent`, `sensor:<id>`.
 fn device_series(
     sys: &crate::model::SystemSample,
@@ -244,7 +243,7 @@ fn device_series(
         for (name, pct) in &g.engines {
             v.push((format!("gpu:{}/{name}", g.id), Some(*pct)));
         }
-        v.push((format!("gpu:{}/dedicated", g.id), g.dedicated_used.map(|b| b as f32)));
+        v.push((format!("gpu:{}/memory", g.id), g.memory_used().map(|b| b as f32)));
         v.push((format!("gpu:{}/temp", g.id), g.temp_c));
         v.push((format!("gpu:{}/power", g.id), g.power_w));
     }

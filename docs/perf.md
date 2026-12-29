@@ -9,6 +9,9 @@ Same build, same PC, window open, drawn by the Intel GPU: 65 MB of private memor
 84 MB with OpenGL (`PROCWATCH_RENDERER=opengl`). A frame takes about the same time (0.8 ms and
 1.0 ms on average).
 
+On a desktop with an NVIDIA card, NVML (~20 MB) now stays loaded, so the card's power is always
+counted. On a laptop it's loaded only while something uses the card.
+
 ## Now (2026-11-30, release, 1 s refresh, ~500 processes, not administrator)
 
 Measured over 90 s after a 25 s warm-up, twice each, alternating (a single minute is too noisy on

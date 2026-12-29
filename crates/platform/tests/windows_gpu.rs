@@ -18,9 +18,13 @@ fn lists_integrated_and_discrete_gpus() {
     let s = hw.sample();
     for g in &s.gpus {
         eprintln!(
-            "{} {} busy={:?} temp={:?} power={:?} core={:?} mem={:?} fan={:?}",
+            "{} {} {:?} off={} memory={:?}/{:?} busy={:?} temp={:?} power={:?} core={:?} mem={:?} fan={:?}",
             g.label(),
             g.name,
+            g.pci,
+            g.powered_off,
+            g.memory_used(),
+            g.memory_total(),
             g.busy_percent,
             g.temp_c,
             g.power_w,
@@ -36,6 +40,9 @@ fn lists_integrated_and_discrete_gpus() {
     assert!(gpus.iter().any(|g| g.kind == GpuKind::Discrete));
     assert_eq!(gpus.iter().map(|g| g.index).collect::<Vec<_>>(), vec![0, 1]);
     assert_ne!(gpus[0].id, gpus[1].id);
+    // Vendor readings are matched by this: without it they'd all be missing.
+    assert!(gpus.iter().all(|g| g.pci.is_some()) && gpus[0].pci != gpus[1].pci);
+    assert!(gpus.iter().all(|g| g.powered_off || g.kind != GpuKind::Discrete || g.power_w.is_some()));
     assert!(gpus.iter().all(|g| g.busy_percent.is_some()));
     assert!(!s.per_process_gpu.is_empty());
 }

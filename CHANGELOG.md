@@ -15,9 +15,18 @@ What changed in each release. Downloads are on the
 ### Changed
 - The window is drawn with Direct3D 11 instead of OpenGL, which takes less memory. If the graphics
   driver restarts, the window comes back by itself.
+- GPU memory counts the main memory an integrated GPU works from, on its page and in the "GPU
+  memory" column. It showed almost nothing before on PCs without a graphics card.
+- AMD graphics cards also show their memory clock and fan speed. (AMD readings haven't been tried on
+  real AMD hardware yet: please report anything that looks wrong.)
 
 ### Fixed
 - See-through backgrounds such as Acrylic were black on PCs where an NVIDIA card draws the window.
+- Power, clocks and fan speed were missing on PCs with two NVIDIA or two AMD GPUs, such as a Ryzen
+  with built-in graphics plus a Radeon card.
+- A graphics card's power counts towards apps' power and the energy totals all the time it's in
+  use, not only while a GPU, Sensors or Power page is open.
+- GPUs too old for Direct3D 12 are listed.
 - Opened from Task Manager's Start menu entry (with "Open procwatch instead of Task Manager" on),
   procwatch shows its own icon and name on the taskbar, not Task Manager's.
 

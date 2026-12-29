@@ -35,7 +35,8 @@ reports it.
 One page per GPU (integrated and dedicated).
 
 - Utilisation and charts per engine (3D, copy, video and so on).
-- Dedicated and shared memory.
+- Dedicated and shared memory. The chart shows a graphics card's own memory; for integrated graphics,
+  which works from main memory, it shows both together.
 - Driver, and where the GPU reports them: temperature, power, core and memory clock, GPU fan.
 - **Processes using this GPU**: which apps use it and how much.
 

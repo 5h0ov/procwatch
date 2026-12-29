@@ -1,11 +1,12 @@
-//! AMD Radeon extras that Windows doesn't expose: GPU power in watts, temperature and clock.
+//! AMD Radeon extras that Windows doesn't expose: GPU power in watts, temperature, clocks and
+//! fan speed.
 //! `atiadlxx.dll` (AMD Display Library, ADL) ships with every Radeon driver, so users install
 //! nothing. Read-only queries; a missing or failing ADL just means these fields stay empty.
 //!
 //! The structures and constants below follow AMD's ADL SDK headers (MIT licence,
 //! github.com/GPUOpen-LibrariesAndSDKs/display-library). AMD's newer ADLX can't be used: its licence
 //! doesn't allow shipping derived code as source. Not yet tested on AMD hardware.
-use procwatch_core::hardware::Gpu;
+use procwatch_core::hardware::{Gpu, GpuKind, PciAddress};
 use std::ffi::c_void;
 use windows::core::{s, w};
 use windows::Win32::Foundation::{FreeLibrary, HMODULE};
@@ -16,7 +17,9 @@ const ADL_MAX_PATH: usize = 256;
 const ADL_PMLOG_MAX_SENSORS: usize = 256;
 // ADL_PMLOG_SENSORS (adl_defines.h).
 const PMLOG_CLK_GFXCLK: usize = 1;
+const PMLOG_CLK_MEMCLK: usize = 2;
 const PMLOG_TEMPERATURE_EDGE: usize = 8;
+const PMLOG_FAN_PERCENTAGE: usize = 15;
 const PMLOG_ASIC_POWER: usize = 23;
 const PMLOG_BOARD_POWER: usize = 73;
 const AMD_VENDOR: i32 = 0x1002;
@@ -120,8 +123,9 @@ impl AdlReader {
         }
     }
 
-    /// One adapter index per physical AMD GPU (ADL lists one entry per display output).
-    fn gpus(&self) -> Vec<i32> {
+    /// Each AMD GPU's place on the PCI bus and ADL's index for it. ADL lists one entry per display
+    /// output; any of them reads the same GPU.
+    fn gpus(&self) -> Vec<(PciAddress, i32)> {
         unsafe {
             let mut n = 0;
             if (self.count)(self.ctx, &mut n) != ADL_OK || n <= 0 || n > 256 {
@@ -132,45 +136,47 @@ impl AdlReader {
             if (self.info)(self.ctx, list.as_mut_ptr(), bytes) != ADL_OK {
                 return Vec::new();
             }
-            let mut seen = Vec::new();
-            let mut out = Vec::new();
-            for a in &list {
-                if a.vendor_id == AMD_VENDOR && !seen.contains(&(a.bus, a.device, a.function)) {
-                    seen.push((a.bus, a.device, a.function));
-                    out.push(a.adapter_index);
-                }
-            }
-            out
+            list.iter()
+                .filter(|a| a.vendor_id == AMD_VENDOR)
+                .map(|a| {
+                    let at = PciAddress { bus: a.bus as u32, device: a.device as u32, function: a.function as u32 };
+                    (at, a.adapter_index)
+                })
+                .collect()
         }
     }
 
-    /// Fills power, temperature and clock for AMD GPUs. Like NVML, ADL's order can't be matched to
-    /// Windows' with several AMD GPUs (e.g. a Ryzen APU plus a Radeon card), so it fills only when
-    /// there's exactly one on each side.
+    /// Fills power, temperature, clocks and fan for AMD GPUs, matched by where they sit on the PCI
+    /// bus (a Ryzen's own graphics plus a Radeon card is common).
     pub fn fill(&self, gpus: &mut [Gpu]) {
-        let mut amd: Vec<&mut Gpu> = gpus.iter_mut().filter(|g| is_amd(&g.name)).collect();
         let adapters = self.gpus();
-        if amd.len() != 1 || adapters.len() != 1 {
-            return;
-        }
-        let g = &mut amd[0];
-        let mut out: PmLogDataOutput = unsafe { std::mem::zeroed() };
-        out.size = std::mem::size_of::<PmLogDataOutput>() as i32;
-        if unsafe { (self.pmlog)(self.ctx, adapters[0], &mut out) } != ADL_OK {
-            return;
-        }
-        let read = |i: usize| (out.sensors[i].supported != 0).then_some(out.sensors[i].value);
-        // Board power (whole card) where the driver reports it, else the chip's own.
-        g.power_w = read(PMLOG_BOARD_POWER).or(read(PMLOG_ASIC_POWER)).map(|w| w as f32);
-        g.core_mhz = read(PMLOG_CLK_GFXCLK).and_then(|m| u32::try_from(m).ok());
-        if g.temp_c.is_none() {
-            g.temp_c = read(PMLOG_TEMPERATURE_EDGE).map(|t| t as f32);
+        // Switched off: asking could wake it (costing battery) just to read an idle card.
+        for g in gpus.iter_mut().filter(|g| is_amd(g) && !g.powered_off) {
+            let Some(&(_, index)) = adapters.iter().find(|(at, _)| Some(*at) == g.pci) else { continue };
+            let mut out: PmLogDataOutput = unsafe { std::mem::zeroed() };
+            out.size = std::mem::size_of::<PmLogDataOutput>() as i32;
+            if unsafe { (self.pmlog)(self.ctx, index, &mut out) } != ADL_OK {
+                continue;
+            }
+            let read = |i: usize| (out.sensors[i].supported != 0).then_some(out.sensors[i].value);
+            // Board power (whole card) where the driver reports it, else the chip's own. For
+            // graphics built into the processor that chip is the whole processor, whose power is
+            // already counted as the CPU package, so it's left out.
+            if g.kind != GpuKind::Integrated {
+                g.power_w = read(PMLOG_BOARD_POWER).or(read(PMLOG_ASIC_POWER)).map(|w| w as f32);
+            }
+            g.core_mhz = read(PMLOG_CLK_GFXCLK).and_then(|m| u32::try_from(m).ok());
+            g.mem_mhz = read(PMLOG_CLK_MEMCLK).and_then(|m| u32::try_from(m).ok());
+            g.fan_percent = read(PMLOG_FAN_PERCENTAGE).and_then(|f| u32::try_from(f).ok());
+            if g.temp_c.is_none() {
+                g.temp_c = read(PMLOG_TEMPERATURE_EDGE).map(|t| t as f32);
+            }
         }
     }
 }
 
-fn is_amd(name: &str) -> bool {
-    let n = name.to_ascii_lowercase();
+pub fn is_amd(g: &Gpu) -> bool {
+    let n = g.name.to_ascii_lowercase();
     n.contains("radeon") || n.starts_with("amd ")
 }
 

@@ -92,7 +92,8 @@ impl procwatch_core::source::HardwareSource for LazyHardware {
 static WANT_VENDOR_EXTRAS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Tell the hardware readers whether a page showing vendor extras (GPU power, clocks, fan) is open.
-/// Those libraries are large (NVML ~20 MB), so they load while needed and unload a minute after.
+/// Those libraries are large (NVML ~20 MB), so they load while needed and unload a minute after. A
+/// graphics card in use is read even without this, so its power is counted.
 pub fn want_vendor_extras(on: bool) {
     WANT_VENDOR_EXTRAS.store(on, std::sync::atomic::Ordering::Relaxed);
 }

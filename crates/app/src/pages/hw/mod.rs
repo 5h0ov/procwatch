@@ -60,7 +60,7 @@ impl HwPane {
             // The table's own "Process / Memory" header says what it is.
             HwPane::TopMemory => "",
             HwPane::Engines => "Engines",
-            HwPane::GpuMemory => "Dedicated memory",
+            HwPane::GpuMemory => "GPU memory",
             HwPane::GpuTemp => "Temperature",
             HwPane::GpuProcesses => "Processes using this GPU",
             HwPane::DiskActive => "Active time",

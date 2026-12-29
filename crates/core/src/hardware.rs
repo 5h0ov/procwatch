@@ -59,6 +59,27 @@ pub enum GpuKind {
     Other,
 }
 
+impl GpuKind {
+    /// The memory that counts as in use on this kind of GPU. A graphics card has its own; what it
+    /// borrows from main memory is overflow. An integrated GPU or NPU has little or none of its own
+    /// and works from main memory, so there both parts count.
+    pub fn memory(self, dedicated: Option<u64>, shared: Option<u64>) -> Option<u64> {
+        match (self, dedicated, shared) {
+            (GpuKind::Integrated | GpuKind::Npu, Some(d), Some(s)) => Some(d + s),
+            (GpuKind::Integrated | GpuKind::Npu, None, s) => s,
+            (_, d, _) => d,
+        }
+    }
+}
+
+/// Where a device sits on the PCI bus. Tells two cards of the same model apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PciAddress {
+    pub bus: u32,
+    pub device: u32,
+    pub function: u32,
+}
+
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Gpu {
     /// Adapter LUID as hex. Stable while the machine runs; used to key histories and saved cards.
@@ -67,6 +88,8 @@ pub struct Gpu {
     pub index: u32,
     pub name: String,
     pub kind: GpuKind,
+    /// Used to match this GPU with the same one in its vendor's library.
+    pub pci: Option<PciAddress>,
     /// Engine type ("3D", "Copy", "VideoDecode", ...) → % of its busiest instance.
     pub engines: Vec<(String, f32)>,
     /// Busiest engine, which is what Task Manager shows as the GPU's utilisation.
@@ -89,6 +112,14 @@ pub struct Gpu {
 }
 
 impl Gpu {
+    pub fn memory_used(&self) -> Option<u64> {
+        self.kind.memory(self.dedicated_used, self.shared_used)
+    }
+
+    pub fn memory_total(&self) -> Option<u64> {
+        self.kind.memory(self.dedicated_total, self.shared_total)
+    }
+
     pub fn label(&self) -> String {
         match self.kind {
             GpuKind::Npu => format!("NPU {}", self.index),

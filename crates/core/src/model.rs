@@ -95,9 +95,8 @@ pub struct ProcessRow {
     pub gpu_percent: Option<f32>,
     /// Which GPU and engine `gpu_percent` is from, Task Manager's way: "GPU 1 - 3D".
     pub gpu_engine: Option<String>,
-    /// GPU memory summed across GPUs.
-    pub gpu_dedicated: Option<u64>,
-    pub gpu_shared: Option<u64>,
+    /// GPU memory summed across GPUs (what counts on each: `GpuKind::memory`).
+    pub gpu_memory: Option<u64>,
     /// Network bytes per second, sent plus received, and each on its own. `None` where the OS
     /// can't tell (Windows without administrator rights), never a made-up 0.
     pub net_bps: Option<f64>,

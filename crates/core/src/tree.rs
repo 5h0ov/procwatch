@@ -12,7 +12,7 @@ pub struct Totals {
     pub disk_write_bps: Option<f64>,
     /// Summed across the group and capped at 100%.
     pub gpu_percent: Option<f32>,
-    pub gpu_dedicated: Option<u64>,
+    pub gpu_memory: Option<u64>,
     pub net_bps: Option<f64>,
     pub net_send_bps: Option<f64>,
     pub net_recv_bps: Option<f64>,
@@ -113,7 +113,7 @@ fn compute_totals(node: &TreeNode) -> Totals {
         disk_read_bps: node.row.disk_read_bps,
         disk_write_bps: node.row.disk_write_bps,
         gpu_percent: node.row.gpu_percent,
-        gpu_dedicated: node.row.gpu_dedicated,
+        gpu_memory: node.row.gpu_memory,
         net_bps: node.row.net_bps,
         net_send_bps: node.row.net_send_bps,
         net_recv_bps: node.row.net_recv_bps,
@@ -126,7 +126,7 @@ fn compute_totals(node: &TreeNode) -> Totals {
         t.disk_read_bps = add(t.disk_read_bps, c.totals.disk_read_bps);
         t.disk_write_bps = add(t.disk_write_bps, c.totals.disk_write_bps);
         t.gpu_percent = add(t.gpu_percent, c.totals.gpu_percent).map(|g| g.min(100.0));
-        t.gpu_dedicated = add(t.gpu_dedicated, c.totals.gpu_dedicated);
+        t.gpu_memory = add(t.gpu_memory, c.totals.gpu_memory);
         t.net_bps = add(t.net_bps, c.totals.net_bps);
         t.net_send_bps = add(t.net_send_bps, c.totals.net_send_bps);
         t.net_recv_bps = add(t.net_recv_bps, c.totals.net_recv_bps);

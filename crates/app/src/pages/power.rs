@@ -1,6 +1,7 @@
 //! Power: what the machine draws now and over time, which apps used the energy, and how the
 //! per-app numbers are estimated. Tiles on a board like every other page.
 use crate::format;
+use crate::pages::hw::gpu::off_or;
 use crate::theme::Palette;
 use crate::widgets::board::{rows, Board, Frame};
 use crate::widgets::chart;
@@ -102,9 +103,12 @@ fn now(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
         line(ui, "Total (CPU and GPUs)", format::watts(total), true, p);
         line(ui, "CPU package", format::watts(snap.power.package_w), true, p);
         line(ui, "    cores", format::watts(snap.power.cores_w), false, p);
-        line(ui, "    integrated graphics", format::watts(snap.power.igpu_w), false, p);
+        // Left out on PCs without one, where it could only ever be a dash.
+        if snap.power.igpu_w.is_some() || snap.hardware.gpus.iter().any(|g| g.kind == GpuKind::Integrated) {
+            line(ui, "    integrated graphics", format::watts(snap.power.igpu_w), false, p);
+        }
         for g in snap.hardware.gpus.iter().filter(|g| g.kind == GpuKind::Discrete) {
-            line(ui, &format!("{} · {}", g.label(), g.name), format::watts(g.power_w), true, p);
+            line(ui, &format!("{} · {}", g.label(), g.name), off_or(g, format::watts(g.power_w)), true, p);
         }
         line(ui, "System idle (baseline)", format::watts(idle), false, p);
         // A UPS's draw covers everything plugged into it (monitors too), not this PC: left out.
@@ -122,7 +126,7 @@ fn now(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
         }
         line(ui, "Energy since procwatch started", wh(ledger.total_wh), true, p);
         line(ui, "    of which idle", wh(ledger.idle_wh), false, p);
-        if snap.hardware.gpus.iter().any(|g| g.kind == GpuKind::Discrete && g.power_w.is_none()) {
+        if snap.hardware.gpus.iter().any(|g| g.kind == GpuKind::Discrete && !g.powered_off && g.power_w.is_none()) {
             ui.add_space(6.0);
             ui.label(
                 RichText::new("A dash means this GPU's driver doesn't report power to other apps.")

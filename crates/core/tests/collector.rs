@@ -1,5 +1,5 @@
 use procwatch_core::collector::{Collector, Sources};
-use procwatch_core::hardware::{HardwareSample, ProcessGpu};
+use procwatch_core::hardware::{Gpu, GpuKind, HardwareSample, ProcessGpu};
 use procwatch_core::model::{PowerSample, ProcessSample, SystemSample};
 use procwatch_core::source::{HardwareSource, PowerSource, ProcessSource, SystemSource};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
@@ -172,7 +172,38 @@ fn process_gpu_uses_busiest_gpu_not_sum() {
     let snap = c.snapshot();
     let p = snap.processes.iter().find(|p| p.pid == 3).unwrap();
     assert_eq!(p.gpu_percent, Some(60.0));
-    assert_eq!(p.gpu_dedicated, Some(300));
+    assert_eq!(p.gpu_memory, Some(300));
+    c.stop();
+}
+
+// An integrated GPU has no memory of its own, so counting only dedicated memory showed 0 for every
+// process on PCs without a graphics card. A card's borrowed main memory stays out of its figure.
+#[test]
+fn integrated_gpu_memory_is_the_main_memory_it_uses() {
+    struct TwoGpus;
+    impl HardwareSource for TwoGpus {
+        fn sample(&mut self) -> HardwareSample {
+            let gpu = |id: &str, kind| Gpu { id: id.into(), kind, ..Default::default() };
+            let used = |pid, id: &str, dedicated, shared| ProcessGpu {
+                pid,
+                gpu_id: id.into(),
+                dedicated,
+                shared,
+                ..Default::default()
+            };
+            HardwareSample {
+                gpus: vec![gpu("igpu", GpuKind::Integrated), gpu("card", GpuKind::Discrete)],
+                per_process_gpu: vec![used(2, "igpu", 0, 700), used(3, "card", 500, 40)],
+                gpu_usage_read: true,
+                ..Default::default()
+            }
+        }
+    }
+    let (c, _) = spawn_with(Sources { hardware: Box::new(TwoGpus), ..sources(None, Vec::new()) }, 10);
+    assert!(wait_until(|| !c.snapshot().processes.is_empty()));
+    let snap = c.snapshot();
+    let memory = |pid| snap.processes.iter().find(|p| p.pid == pid).unwrap().gpu_memory;
+    assert_eq!((memory(2), memory(3)), (Some(700), Some(500)));
     c.stop();
 }
 

@@ -1,11 +1,15 @@
 //! GPUs and NPUs: adapters from DXCore, utilisation and memory (overall and per process) from the
 //! GPU performance counters Task Manager uses. No vendor library needed; NVML adds extras on top.
 use super::pdh::Query;
-use procwatch_core::hardware::{Gpu, GpuKind, ProcessGpu};
+use procwatch_core::hardware::{Gpu, GpuKind, PciAddress, ProcessGpu};
 use procwatch_core::model::Pid;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 use windows::core::GUID;
+use windows::Wdk::Graphics::Direct3D::{
+    D3DKMTCloseAdapter, D3DKMTOpenAdapterFromLuid, D3DKMTQueryAdapterInfo, D3DKMT_ADAPTERADDRESS, D3DKMT_CLOSEADAPTER,
+    D3DKMT_OPENADAPTERFROMLUID, D3DKMT_QUERYADAPTERINFO, KMTQAITYPE_ADAPTERADDRESS,
+};
 use windows::Win32::Foundation::LUID;
 use windows::Win32::Graphics::DXCore::*;
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
@@ -218,6 +222,32 @@ fn prop_string(a: &IDXCoreAdapter, p: DXCoreAdapterProperty) -> Option<String> {
     (!s.is_empty()).then_some(s)
 }
 
+/// Where the adapter sits on the PCI bus, from Windows' graphics kernel (the only link between an
+/// adapter's LUID and the vendor libraries' own lists).
+fn pci_address(luid: LUID) -> Option<PciAddress> {
+    let mut open = D3DKMT_OPENADAPTERFROMLUID { AdapterLuid: luid, hAdapter: 0 };
+    let mut at = D3DKMT_ADAPTERADDRESS::default();
+    // SAFETY: the buffer is the type and size this query documents; the handle is closed after.
+    unsafe {
+        D3DKMTOpenAdapterFromLuid(&mut open).ok().ok()?;
+        let mut query = D3DKMT_QUERYADAPTERINFO {
+            hAdapter: open.hAdapter,
+            Type: KMTQAITYPE_ADAPTERADDRESS,
+            pPrivateDriverData: (&raw mut at).cast(),
+            PrivateDriverDataSize: std::mem::size_of_val(&at) as u32,
+        };
+        let read = D3DKMTQueryAdapterInfo(&mut query);
+        let _ = D3DKMTCloseAdapter(&D3DKMT_CLOSEADAPTER { hAdapter: open.hAdapter });
+        read.ok().ok()?;
+    }
+    // A device that isn't on the PCI bus answers with all ones.
+    (at.BusNumber != u32::MAX).then_some(PciAddress {
+        bus: at.BusNumber,
+        device: at.DeviceNumber,
+        function: at.FunctionNumber,
+    })
+}
+
 /// Order of graphics adapters as DXGI enumerates them, which is how Task Manager numbers GPU 0, 1, ...
 fn dxgi_order() -> Vec<String> {
     let Ok(f) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return Vec::new() };
@@ -232,9 +262,12 @@ fn list_adapters() -> Vec<Adapter> {
     let Ok(factory) = (unsafe { DXCoreCreateAdapterFactory::<IDXCoreAdapterFactory>() }) else { return Vec::new() };
     let mut seen = std::collections::HashSet::new();
     let mut out = Vec::new();
-    for attr in
-        [DXCORE_ADAPTER_ATTRIBUTE_D3D12_GRAPHICS, DXCORE_ADAPTER_ATTRIBUTE_D3D12_CORE_COMPUTE, ATTRIBUTE_GENERIC_ML]
-    {
+    for attr in [
+        DXCORE_ADAPTER_ATTRIBUTE_D3D12_GRAPHICS,
+        DXCORE_ADAPTER_ATTRIBUTE_D3D11_GRAPHICS, // GPUs too old for Direct3D 12
+        DXCORE_ADAPTER_ATTRIBUTE_D3D12_CORE_COMPUTE,
+        ATTRIBUTE_GENERIC_ML,
+    ] {
         let Ok(list) = (unsafe { factory.CreateAdapterList::<IDXCoreAdapterList>(&[attr]) }) else { continue };
         for i in 0..unsafe { list.GetAdapterCount() } {
             let Ok(a) = (unsafe { list.GetAdapter::<IDXCoreAdapter>(i) }) else { continue };
@@ -246,7 +279,9 @@ fn list_adapters() -> Vec<Adapter> {
             if !seen.insert(id.clone()) {
                 continue;
             }
-            let graphics = unsafe { a.IsAttributeSupported(&DXCORE_ADAPTER_ATTRIBUTE_D3D12_GRAPHICS) };
+            let graphics = [DXCORE_ADAPTER_ATTRIBUTE_D3D12_GRAPHICS, DXCORE_ADAPTER_ATTRIBUTE_D3D11_GRAPHICS]
+                .iter()
+                .any(|attr| unsafe { a.IsAttributeSupported(attr) });
             let kind = match (graphics, prop::<u8>(&a, IsIntegrated)) {
                 (false, _) => GpuKind::Npu,
                 (true, Some(i)) if i != 0 => GpuKind::Integrated,
@@ -256,13 +291,15 @@ fn list_adapters() -> Vec<Adapter> {
             let driver = prop::<u64>(&a, DriverVersion)
                 .map(|v| format!("{}.{}.{}.{}", v >> 48, (v >> 32) & 0xffff, (v >> 16) & 0xffff, v & 0xffff));
             let temp_supported = unsafe { a.IsQueryStateSupported(STATE_TEMPERATURE) };
+            let pci = pci_address(luid);
             let device = prop::<DXCoreHardwareID>(&a, HardwareID)
-                .and_then(|h| super::gpu_power::device_for(h.vendorID, h.deviceID, h.subSysID));
+                .and_then(|h| super::gpu_power::device_for(h.vendorID, h.deviceID, h.subSysID, pci));
             out.push(Adapter {
                 gpu: Gpu {
                     id,
                     name: prop_string(&a, DriverDescription).unwrap_or_else(|| "Unknown adapter".into()),
                     kind,
+                    pci,
                     dedicated_total: prop::<u64>(&a, DedicatedAdapterMemory),
                     shared_total: prop::<u64>(&a, SharedSystemMemory),
                     driver,
