@@ -31,6 +31,8 @@ pub struct App {
     nav: crate::nav::History,
     /// Theme, accent, opacity bits, backdrop and dark mode last applied.
     applied_theme: Option<(settings::Theme, settings::ThemePreset, [u8; 3], u32, settings::Backdrop, bool)>,
+    /// Whether the window can be see-through (`Setup::see_through`); if not, it's always solid.
+    see_through: bool,
     /// Turning the blur off waits one frame, until the opaque frame is on screen; otherwise the
     /// window shows through, clear, for a moment.
     backdrop_off_pending: bool,
@@ -82,14 +84,14 @@ pub struct Launch {
 }
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, settings: Settings, settings_path: PathBuf, launch: Launch) -> Self {
+    pub fn new(window: procwatch_window::Setup, settings: Settings, settings_path: PathBuf, launch: Launch) -> Self {
         let Launch { started, measure, debug_frames, open, minimized } = launch;
-        theme::install_fonts(&cc.egui_ctx);
+        theme::install_fonts(&window.ctx);
         let data_dir = settings_path.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
         let interval_ms = Arc::new(AtomicU64::new(settings.refresh_ms));
         let books = Arc::new(Mutex::new(Books::load(&data_dir.join("history"), settings.history_days)));
         let hwnd: Arc<AtomicIsize> = Default::default();
-        let collector = spawn_collector(&cc.egui_ctx, &settings, interval_ms.clone(), books.clone(), hwnd.clone());
+        let collector = spawn_collector(&window.ctx, &settings, interval_ms.clone(), books.clone(), hwnd.clone());
         crate::widgets::columns::load(&settings.layouts);
         crate::widgets::gauge::load_fan_tops(&settings.fan_tops);
         Self {
@@ -103,6 +105,7 @@ impl App {
             page: Page::Overview,
             nav: Default::default(),
             applied_theme: None,
+            see_through: window.see_through,
             backdrop_off_pending: false,
             boards: Default::default(),
             sensors: Default::default(),
@@ -140,26 +143,27 @@ impl App {
         }
     }
 
+    /// The chosen background, or a solid one where the window can't be see-through.
+    fn backdrop(&self) -> settings::Backdrop {
+        if self.see_through {
+            self.settings.backdrop
+        } else {
+            settings::Backdrop::Off
+        }
+    }
+
     /// Applies theme and backdrop when they change. Turning the blur off waits a frame (see
     /// `backdrop_off_pending`).
-    fn apply_theme(&mut self, ui: &egui::Ui, frame: &eframe::Frame) {
+    fn apply_theme(&mut self, ui: &egui::Ui, hwnd: isize) {
+        let backdrop = self.backdrop();
         let dark = ui.visuals().dark_mode;
         // With the backdrop off the background is always solid, whatever the slider says.
-        let opacity = if self.settings.backdrop == settings::Backdrop::Off {
-            1.0
-        } else {
-            self.settings.opacity.max(settings::MIN_OPACITY)
-        };
-        let wanted = (
-            self.settings.theme,
-            self.settings.preset,
-            self.settings.accent,
-            opacity.to_bits(),
-            self.settings.backdrop,
-            dark,
-        );
+        let opacity =
+            if backdrop == settings::Backdrop::Off { 1.0 } else { self.settings.opacity.max(settings::MIN_OPACITY) };
+        let wanted =
+            (self.settings.theme, self.settings.preset, self.settings.accent, opacity.to_bits(), backdrop, dark);
         if std::mem::take(&mut self.backdrop_off_pending) {
-            window::apply_backdrop(frame, self.settings.backdrop, dark);
+            window::apply_backdrop(hwnd, backdrop, dark);
         }
         if self.applied_theme != Some(wanted) {
             theme::apply(ui.ctx(), wanted.0, wanted.1, wanted.2, opacity);
@@ -168,14 +172,14 @@ impl App {
             // changes: re-applying it on every step of a slider drag sent the compositor and the
             // graphics driver dozens of requests a second, and one PC blue-screened (a driver bug,
             // but one this storm of calls set off).
-            let backdrop_changed = self.applied_theme.is_none_or(|a| (a.4, a.5) != (self.settings.backdrop, dark));
-            if self.settings.backdrop == settings::Backdrop::Off && self.applied_theme.is_some() {
+            let backdrop_changed = self.applied_theme.is_none_or(|a| (a.4, a.5) != (backdrop, dark));
+            if backdrop == settings::Backdrop::Off && self.applied_theme.is_some() {
                 if backdrop_changed {
                     self.backdrop_off_pending = true;
                     ui.ctx().request_repaint();
                 }
             } else if backdrop_changed {
-                window::apply_backdrop(frame, self.settings.backdrop, dark);
+                window::apply_backdrop(hwnd, backdrop, dark);
             }
             self.applied_theme = Some(wanted);
         }
@@ -220,15 +224,15 @@ fn spawn_collector(
     )
 }
 
-impl eframe::App for App {
-    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+impl procwatch_window::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, hwnd: isize) {
         let frame_start = std::time::Instant::now();
         // Before any widget: an access key pressed now clicks its control in this frame.
         crate::widgets::access::begin(ui.ctx());
         // Drawing means the window is back: full readings from the next tick, not the one after.
         procwatch_platform::set_watched(true);
-        self.apply_theme(ui, frame);
-        self.tray_and_close(ui.ctx(), frame);
+        self.apply_theme(ui, hwnd);
+        self.tray_and_close(ui.ctx(), hwnd);
         self.interval_ms.store(self.settings.refresh_ms, Ordering::Relaxed);
         format::set_units(&self.settings.units);
         crate::widgets::chart::set_slot_secs(self.settings.refresh_ms as f32 / 1000.0);
@@ -253,7 +257,7 @@ impl eframe::App for App {
 
         // The window surface is transparent, so paint the whole of it first; otherwise any gap the panels
         // don't cover (like their edges) shows the desktop through, even on Solid.
-        if self.settings.backdrop == settings::Backdrop::Off {
+        if self.backdrop() == settings::Backdrop::Off {
             ui.painter().rect_filled(ui.ctx().content_rect(), 0.0, p.sidebar);
         }
         if procwatch_platform::caps().custom_title_bar {
@@ -327,13 +331,7 @@ impl eframe::App for App {
         }
     }
 
-    /// Fully transparent: the panels paint the background (at the chosen opacity), so whatever is
-    /// behind the window (backdrop or desktop) shows through only where they let it.
-    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
-        [0.0; 4]
-    }
-
-    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+    fn on_exit(&mut self) {
         // The OS would keep the network trace running after procwatch is gone.
         procwatch_platform::stop_network_usage();
         self.books.lock().unwrap().close();

@@ -1,0 +1,32 @@
+[package]
+name = "procwatch-window"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+description = "The window procwatch runs in: Direct3D 11 on Windows, OpenGL elsewhere"
+
+[dependencies]
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts"] }
+egui = "0.37"
+raw-window-handle = "0.6"
+
+# Linux needs a windowing backend picked explicitly when eframe's defaults are off.
+[target.'cfg(target_os = "linux")'.dependencies]
+eframe = { version = "0.37", default-features = false, features = ["glow", "default_fonts", "x11", "wayland"] }
+
+# Already part of eframe, except `windows`, which platform uses too.
+[target.'cfg(windows)'.dependencies]
+egui-winit = { version = "0.37", default-features = false }
+winit = { version = "0.30.13", default-features = false, features = ["rwh_06"] }
+
+[target.'cfg(windows)'.dependencies.windows]
+version = "0.62"
+features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Direct3D",
+  "Win32_Graphics_Direct3D11",
+  "Win32_Graphics_DirectComposition",
+  "Win32_Graphics_Dxgi_Common",
+]

@@ -60,7 +60,7 @@ fn uninstall() {
     }
 }
 
-fn main() -> eframe::Result {
+fn main() -> Result<(), procwatch_window::Error> {
     let started = std::time::Instant::now();
     // `--measure-startup <file>`: write ms until the first frame with data, then quit (for docs/perf.md).
     let args: Vec<String> = std::env::args().collect();
@@ -132,36 +132,17 @@ fn main() -> eframe::Result {
         .with_inner_size(settings.window_size.unwrap_or([1280.0, 800.0]))
         .with_min_inner_size([760.0, 480.0])
         .with_maximized(settings.window_maximized)
-        .with_visible(false)
-        // No icon from eframe (it would replace ours with its default): the window uses the
+        // No icon from the window library (it would replace ours with its default): the window uses the
         // exe's own icon (see build.rs and use_app_icon).
         .with_icon(std::sync::Arc::new(egui::IconData::default()))
-        // Transparent so the blur or the transparency setting can show through; with
-        // the backdrop off the panels are fully opaque, so it looks the same as a normal window.
-        .with_transparent(true)
         // Where it can, procwatch draws its own title bar (see title_bar.rs).
         .with_decorations(!procwatch_platform::caps().custom_title_bar)
         .with_active(!no_focus);
     if let Some(pos) = settings.window_pos {
         viewport = viewport.with_position(pos);
     }
-    let options = eframe::NativeOptions { viewport, centered: settings.window_pos.is_none(), ..Default::default() };
-    eframe::run_native(
-        "procwatch",
-        options,
-        Box::new(move |cc| {
-            Ok(Box::new(app::App::new(
-                cc,
-                settings,
-                path,
-                app::Launch {
-                    started,
-                    measure,
-                    debug_frames,
-                    open,
-                    minimized: args.iter().any(|a| a == "--minimized"),
-                },
-            )))
-        }),
-    )
+    let minimized = args.iter().any(|a| a == "--minimized");
+    procwatch_window::run(viewport, move |window| {
+        app::App::new(window, settings, path, app::Launch { started, measure, debug_frames, open, minimized })
+    })
 }

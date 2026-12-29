@@ -10,7 +10,12 @@ What changed in each release. Downloads are on the
   Extreme and Samsung T7 and T9 models. It needs administrator, and the disk's page says so. Other
   USB drives say "Not reported over USB" instead of leaving the row out.
 
+### Changed
+- The window is drawn with Direct3D 11 instead of OpenGL, which takes less memory. If the graphics
+  driver restarts, the window comes back by itself.
+
 ### Fixed
+- See-through backgrounds such as Acrylic were black on PCs where an NVIDIA card draws the window.
 - Opened from Task Manager's Start menu entry (with "Open procwatch instead of Task Manager" on),
   procwatch shows its own icon and name on the taskbar, not Task Manager's.
 

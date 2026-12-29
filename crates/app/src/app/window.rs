@@ -70,27 +70,21 @@ impl App {
     }
 
     /// Keeps the tray icon in step with "close to tray", and hides instead of closing while it's on.
-    pub(super) fn tray_and_close(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
+    pub(super) fn tray_and_close(&mut self, ctx: &egui::Context, hwnd: isize) {
         use std::sync::atomic::Ordering::Relaxed;
-        if self.hwnd.load(Relaxed) == 0 {
-            use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-            if let Ok(h) = frame.window_handle() {
-                if let RawWindowHandle::Win32(w) = h.as_raw() {
-                    self.hwnd.store(w.hwnd.get(), Relaxed);
-                    let wake = ctx.clone();
-                    procwatch_platform::snap::install(w.hwnd.get(), Box::new(move || wake.request_repaint()));
-                    procwatch_platform::use_app_icon(w.hwnd.get());
-                    // The installer asking to quit (to update or uninstall): like Exit in the tray, a
-                    // normal close that saves everything, even when the window is hidden.
-                    let h = w.hwnd.get();
-                    let quitting = self.quitting.clone();
-                    procwatch_platform::quit::listen(Box::new(move || {
-                        quitting.store(true, Relaxed);
-                        procwatch_platform::show_window(h);
-                        procwatch_platform::close_window(h);
-                    }));
-                }
-            }
+        if hwnd != 0 && self.hwnd.load(Relaxed) == 0 {
+            self.hwnd.store(hwnd, Relaxed);
+            let wake = ctx.clone();
+            procwatch_platform::snap::install(hwnd, Box::new(move || wake.request_repaint()));
+            procwatch_platform::use_app_icon(hwnd);
+            // The installer asking to quit (to update or uninstall): like Exit in the tray, a
+            // normal close that saves everything, even when the window is hidden.
+            let quitting = self.quitting.clone();
+            procwatch_platform::quit::listen(Box::new(move || {
+                quitting.store(true, Relaxed);
+                procwatch_platform::show_window(hwnd);
+                procwatch_platform::close_window(hwnd);
+            }));
         }
         let want = self.settings.close_to_tray && procwatch_platform::caps().tray;
         if want && self.tray.is_none() {
@@ -122,13 +116,10 @@ impl App {
 
 /// Sets the blur behind the window and the title bar style: Blur is an untinted blur, Acrylic is
 /// tinted with the theme's background. Clear and Opaque have no blur.
-pub(super) fn apply_backdrop(frame: &eframe::Frame, backdrop: settings::Backdrop, dark: bool) {
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    let Ok(handle) = frame.window_handle() else { return };
-    let hwnd = match handle.as_raw() {
-        RawWindowHandle::Win32(h) => h.hwnd.get(),
-        _ => return,
-    };
+pub(super) fn apply_backdrop(hwnd: isize, backdrop: settings::Backdrop, dark: bool) {
+    if hwnd == 0 {
+        return;
+    }
     // The theme's background colour, so the blur blends with procwatch instead of colouring it.
     let [r, g, b] = if dark { [0x1E, 0x1F, 0x22] } else { [0xF7, 0xF7, 0xF8] };
     use procwatch_platform::Blur;

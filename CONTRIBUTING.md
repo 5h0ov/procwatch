@@ -11,6 +11,7 @@ read it before exploring.
 | `core` | Data models, calculations, settings, file formats | No OS calls; builds and tests on any OS |
 | `platform` | OS readers and actions behind traits: `windows/` is the real code, `unsupported.rs` the stubs | `lib.rs` is the only public face; every function needs a Windows impl **and** a stub |
 | `cli` | `pw`, the terminal version: same collector, text or JSON | No UI code; formatting lives in `print.rs` |
+| `window` | Opens the window and draws egui's output: Direct3D 11 on Windows (`direct3d/`), OpenGL elsewhere and as the fallback | Knows nothing about procwatch; the app talks to it through `App` and `run` |
 | `app` | The egui UI | Draws and reacts only; OS calls only through `procwatch_platform` |
 
 Where things are in `crates/app/src`:
@@ -49,7 +50,9 @@ cargo test -q
 A running procwatch locks the exe: close it first.
 
 Useful flags: `--open <page>` (start on a page), `--no-focus` (don't take focus),
-`--debug-frames <file>` (repaint causes on exit), `--measure-startup <file>`. The examples in
+`--debug-frames <file>` (repaint causes on exit), `--measure-startup <file>`. Set
+`PROCWATCH_RENDERER` to `opengl` or `software` to draw without Direct3D on the graphics card, and
+`PROCWATCH_DISABLE=nvml,adl,ipf,gpu` to turn hardware readers off. The examples in
 `crates/platform/examples/` compare a reader with Windows' own tools.
 
 ## Rules

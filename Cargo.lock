@@ -2000,14 +2000,13 @@ dependencies = [
 name = "procwatch"
 version = "0.1.7"
 dependencies = [
- "eframe",
  "egui",
  "egui_extras",
  "egui_tiles",
  "embed-resource",
  "procwatch-core",
  "procwatch-platform",
- "raw-window-handle",
+ "procwatch-window",
  "serde",
  "serde_json",
 ]
@@ -2040,6 +2039,18 @@ dependencies = [
  "nvml-wrapper",
  "procwatch-core",
  "windows",
+]
+
+[[package]]
+name = "procwatch-window"
+version = "0.1.7"
+dependencies = [
+ "eframe",
+ "egui",
+ "egui-winit",
+ "raw-window-handle",
+ "windows",
+ "winit",
 ]
 
 [[package]]

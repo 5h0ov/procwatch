@@ -3,6 +3,12 @@
 All numbers below were measured on one machine: a 12-thread hybrid Intel laptop (Windows 11) with
 an Intel integrated GPU and an NVIDIA discrete GPU. Expect different absolute values elsewhere.
 
+## Direct3D 11 instead of OpenGL (2026-12-29)
+
+Same build, same PC, window open, drawn by the Intel GPU: 65 MB of private memory with Direct3D 11,
+84 MB with OpenGL (`PROCWATCH_RENDERER=opengl`). A frame takes about the same time (0.8 ms and
+1.0 ms on average).
+
 ## Now (2026-11-30, release, 1 s refresh, ~500 processes, not administrator)
 
 Measured over 90 s after a 25 s warm-up, twice each, alternating (a single minute is too noisy on
