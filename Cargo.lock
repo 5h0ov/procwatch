@@ -1998,7 +1998,7 @@ dependencies = [
 
 [[package]]
 name = "procwatch"
-version = "0.1.7"
+version = "0.2.0"
 dependencies = [
  "egui",
  "egui_extras",
@@ -2013,7 +2013,7 @@ dependencies = [
 
 [[package]]
 name = "procwatch-cli"
-version = "0.1.7"
+version = "0.2.0"
 dependencies = [
  "procwatch-core",
  "procwatch-platform",
@@ -2022,7 +2022,7 @@ dependencies = [
 
 [[package]]
 name = "procwatch-core"
-version = "0.1.7"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "directories",
@@ -2033,7 +2033,7 @@ dependencies = [
 
 [[package]]
 name = "procwatch-platform"
-version = "0.1.7"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "nvml-wrapper",
@@ -2043,7 +2043,7 @@ dependencies = [
 
 [[package]]
 name = "procwatch-window"
-version = "0.1.7"
+version = "0.2.0"
 dependencies = [
  "eframe",
  "egui",

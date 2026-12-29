@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.2.0 (2026-12-29)
+
 ### Added
 - Two new backgrounds, Glass and Tinted glass (Settings → Appearance): what's behind the window
   shows through blurred, in brighter colours than Acrylic, and cards look like clear panels.
@@ -50,7 +54,8 @@ What changed in each release. Downloads are on the
 
 ### Fixed
 - Opening an app in the process list showed its processes in the order from when the pointer
-  came over the list, not the current sort.- Downloading an update no longer fails with "No answer from github.com" when one of GitHub's
+  came over the list, not the current sort.
+- Downloading an update no longer fails with "No answer from github.com" when one of GitHub's
   download servers can't be reached from your network: a connection that times out is tried
   again (it usually lands on another server), and errors say what went wrong instead of
   ending in a blank.
