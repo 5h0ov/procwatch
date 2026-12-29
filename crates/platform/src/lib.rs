@@ -559,6 +559,11 @@ pub mod taskmgr {
     pub fn open_real() -> Result<(), ActionError> {
         crate::os::taskmgr::open_real()
     }
+    /// Opened in the task manager's place: show as procwatch on the taskbar, not as it. `args` are
+    /// the program's own; call before any window exists.
+    pub fn own_identity(args: &[String]) {
+        crate::os::taskmgr::own_identity(args)
+    }
     /// Bring an already-open procwatch forward; `true` means this copy should quit.
     pub fn focus_existing() -> bool {
         crate::os::taskmgr::focus_existing()

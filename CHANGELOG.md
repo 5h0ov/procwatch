@@ -10,6 +10,10 @@ What changed in each release. Downloads are on the
   Extreme and Samsung T7 and T9 models. It needs administrator, and the disk's page says so. Other
   USB drives say "Not reported over USB" instead of leaving the row out.
 
+### Fixed
+- Opened from Task Manager's Start menu entry (with "Open procwatch instead of Task Manager" on),
+  procwatch shows its own icon and name on the taskbar, not Task Manager's.
+
 ## 0.1.7 (2026-12-26)
 
 ### Fixed

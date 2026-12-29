@@ -115,6 +115,7 @@ fn main() -> eframe::Result {
     if !args.iter().any(|a| a == "--after") && procwatch_platform::taskmgr::focus_existing() {
         return Ok(());
     }
+    procwatch_platform::taskmgr::own_identity(&args);
     let path = procwatch_core::settings::default_path();
     let settings = procwatch_core::settings::load(&path);
     // "Always start as administrator": ask once at launch. Declining just starts normally.

@@ -252,6 +252,7 @@ pub mod taskmgr {
     pub fn open_real() -> Result<(), ActionError> {
         Err(ActionError::Unsupported)
     }
+    pub fn own_identity(_args: &[String]) {}
     pub fn focus_existing() -> bool {
         false
     }

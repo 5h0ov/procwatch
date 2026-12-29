@@ -91,6 +91,29 @@ pub fn open_real() -> Result<(), ActionError> {
     Ok(())
 }
 
+/// Started through the redirect (`args` name taskmgr.exe): be procwatch on the taskbar. Windows
+/// hands a started program its shortcut's app id, so opened from Task Manager's Start menu entry
+/// procwatch got Task Manager's name and icon there. Call before any window exists.
+pub fn own_identity(args: &[String]) {
+    use windows::core::HSTRING;
+    use windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID;
+    if !args.get(1).is_some_and(|a| a.to_ascii_lowercase().ends_with("taskmgr.exe")) {
+        return;
+    }
+    let Ok(exe) = std::env::current_exe() else { return };
+    let id = app_id(&exe.display().to_string(), std::env::var("ProgramFiles").ok().as_deref());
+    let _ = unsafe { SetCurrentProcessExplicitAppUserModelID(&HSTRING::from(id)) };
+}
+
+/// The id Windows gives a program that sets none: its path, with Program Files as a folder id. The
+/// same one here, so the window shares its button with procwatch pinned to the taskbar.
+fn app_id(exe: &str, program_files: Option<&str>) -> String {
+    match program_files.and_then(|pf| exe.strip_prefix(pf)).filter(|rest| rest.starts_with('\\')) {
+        Some(rest) => format!("{{6D809377-6AF0-444B-8957-A3773F02200E}}{rest}"),
+        None => exe.to_string(),
+    }
+}
+
 /// Another procwatch already open (maybe hidden in the tray): bring its window forward and say
 /// so, so this copy can quit. With the redirect on, Ctrl+Shift+Esc would otherwise open a second
 /// procwatch every time.
