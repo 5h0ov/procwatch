@@ -92,7 +92,7 @@ impl InstalledPage {
 
     fn table(&mut self, ui: &mut Ui, rows: &[&InstalledApp], sort: crate::widgets::columns::SortState, p: Palette) {
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         let mut uninstall = None;
         let cols = [
             columns::Col::text("Name", Column::remainder().at_least(140.0).clip(true)),

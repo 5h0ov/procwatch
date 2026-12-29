@@ -165,7 +165,7 @@ fn over_time(ui: &mut Ui, h: &SystemHistory, p: Palette) {
 
 fn apps(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
     use crate::widgets::columns;
-    use egui_extras::Column;
+    use crate::widgets::columns::Column;
     // Current watts per app, summing its processes.
     let mut now: HashMap<&str, f32> = HashMap::new();
     for r in &snap.processes {

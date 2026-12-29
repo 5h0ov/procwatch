@@ -76,7 +76,7 @@ impl AppHistoryPage {
             .filter(|(n, _)| crate::app::debug::shown(n) && (q.is_empty() || n.to_lowercase().contains(&q)))
             .collect();
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         // Most energy first; ties by name.
         let sort = columns::sort("apphistory", columns::SortState { col: 2, asc: false });
         rows.sort_by(|a, b| {

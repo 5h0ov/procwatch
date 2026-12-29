@@ -27,6 +27,9 @@ What changed in each release. Downloads are on the
 - A graphics card's power counts towards apps' power and the energy totals all the time it's in
   use, not only while a GPU, Sensors or Power page is open.
 - GPUs too old for Direct3D 12 are listed.
+- Tables on every page fit a narrow window or card, instead of losing their last columns (a
+  service's PID, a sensor's value).
+- Values on the hardware pages are no longer cut off in a narrow card.
 - Opened from Task Manager's Start menu entry (with "Open procwatch instead of Task Manager" on),
   procwatch shows its own icon and name on the taskbar, not Task Manager's.
 

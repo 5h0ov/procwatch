@@ -139,7 +139,7 @@ impl DriversPage {
         p: Palette,
     ) {
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         let cols = [
             columns::Col::text("Name", Column::initial(170.0).at_least(100.0).clip(true)),
             columns::Col::text("Description", Column::remainder().at_least(120.0).clip(true)),

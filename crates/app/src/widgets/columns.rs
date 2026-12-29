@@ -56,16 +56,6 @@ pub fn saved_width(table: &str, c: usize) -> Option<f32> {
     WIDTHS.lock().unwrap().get(table).and_then(|w| w.get(&c)).copied()
 }
 
-/// `col` with its saved width as the starting width, if the user resized it before.
-pub fn with_saved_width(table: &str, c: usize, col: egui_extras::Column) -> egui_extras::Column {
-    // egui_extras can't change an existing column's width, so a saved one becomes a fresh column
-    // at that width (still resizable; text past the edge is cut as everywhere else).
-    match saved_width(table, c) {
-        Some(px) => egui_extras::Column::initial(px).at_least(40.0).clip(true),
-        None => col,
-    }
-}
-
 /// Saves a column's width when it changed while the mouse button is held (a divider drag); a
 /// change with the button up is the table fitting the window, which isn't the user's choice.
 pub fn track_width(ctx: &egui::Context, table: &str, c: usize, px: f32, held: bool) {
@@ -347,11 +337,68 @@ pub fn version_key(s: &str) -> Option<Vec<(u64, String)>> {
     )
 }
 
+/// How wide a `Table` column is, built like `egui_extras::Column` (which keeps its numbers to
+/// itself, so a table couldn't work out how to fit).
+#[derive(Clone, Copy)]
+pub struct Column {
+    size: Size,
+    min: f32,
+    clip: bool,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Size {
+    Initial(f32),
+    Remainder,
+}
+
+impl Column {
+    pub fn initial(px: f32) -> Self {
+        Column { size: Size::Initial(px), min: 0.0, clip: false }
+    }
+    pub fn remainder() -> Self {
+        Column { size: Size::Remainder, ..Self::initial(0.0) }
+    }
+    /// Never narrower than this, however little room there is.
+    pub fn at_least(self, min: f32) -> Self {
+        Column { min, ..self }
+    }
+    pub fn clip(self, clip: bool) -> Self {
+        Column { clip, ..self }
+    }
+
+    /// The width it would like, given room.
+    fn wanted(self) -> f32 {
+        match self.size {
+            Size::Initial(px) => px.max(self.min),
+            Size::Remainder => self.min,
+        }
+    }
+
+    fn build(self, width: f32) -> egui_extras::Column {
+        match self.size {
+            Size::Initial(_) => egui_extras::Column::initial(width),
+            Size::Remainder => egui_extras::Column::remainder(),
+        }
+        .at_least(self.min)
+        .clip(self.clip)
+    }
+}
+
+/// Widths for (wanted, minimum) columns in `room`: as wanted if they fit, otherwise each gives up
+/// the same share of what it can spare.
+fn fit(cols: &[(f32, f32)], room: f32) -> Vec<f32> {
+    let over = cols.iter().map(|c| c.0).sum::<f32>() - room;
+    let spare: f32 = cols.iter().map(|c| c.0 - c.1).sum();
+    let share = if over > 0.0 && spare > 0.0 { (over / spare).min(1.0) } else { 0.0 };
+    cols.iter().map(|(want, min)| want - (want - min) * share).collect()
+}
+
 /// One column of a `Table`.
 #[derive(Clone, Copy)]
 pub struct Col {
     pub title: &'static str,
-    pub width: egui_extras::Column,
+    pub width: Column,
     /// The first click sorts A→Z / smallest first (text); otherwise largest / newest first.
     pub asc_first: bool,
     /// Header and cell sit on the right.
@@ -364,15 +411,15 @@ pub struct Col {
 
 impl Col {
     /// A text column: left-aligned, first click sorts A→Z.
-    pub fn text(title: &'static str, width: egui_extras::Column) -> Self {
+    pub fn text(title: &'static str, width: Column) -> Self {
         Col { title, width, asc_first: true, numeric: false, pinned: false, shown: true }
     }
     /// A number column: right-aligned, first click sorts largest first.
-    pub fn num(title: &'static str, width: egui_extras::Column) -> Self {
+    pub fn num(title: &'static str, width: Column) -> Self {
         Col { asc_first: false, numeric: true, ..Self::text(title, width) }
     }
     /// An unnamed column kept last (must come after the others in the list).
-    pub fn pinned(width: egui_extras::Column) -> Self {
+    pub fn pinned(width: Column) -> Self {
         Col { pinned: true, ..Self::text("", width) }
     }
     /// Which way the first click sorts, when it isn't the usual one for text / numbers.
@@ -500,6 +547,26 @@ impl<'a> Table<'a> {
         // so a right-aligned last column ("1,091 MB") was cut by the card's edge. The process list
         // does the same trim.
         ui.set_max_width(ui.available_width() - 8.0);
+        // egui_extras keeps the width of every column that can be resized, so in a narrow window the
+        // last columns were pushed out of sight. They're fitted to the room there is, again for each
+        // frame where that changes (a column counts as not resizable for that frame, so it follows).
+        let (width, width_id) = (ui.available_width(), egui::Id::unique(("table-width", key)));
+        let refit = ctx.data_mut(|d| {
+            let before: Option<f32> = d.get_temp(width_id);
+            d.insert_temp(width_id, width);
+            before.is_some_and(|w| w != width)
+        });
+        let gutter = self.vscroll;
+        let widths: Vec<Column> = shown
+            .iter()
+            .map(|&c| match saved_width(key, c) {
+                // The user's own width; text past the edge is cut as everywhere else.
+                Some(px) => Column::initial(px).at_least(40.0).clip(true),
+                None => cols[c].width,
+            })
+            .collect();
+        let gaps = GAP * shown.len().saturating_sub(1) as f32 + if gutter { GAP + 1.0 } else { 0.0 };
+        let fitted = fit(&widths.iter().map(|w| (w.wanted(), w.min)).collect::<Vec<_>>(), width - gaps);
         let mut t = table(ui)
             // Widths are stored by position, so a new order starts from fresh widths.
             .id_salt((key, &shown))
@@ -519,16 +586,16 @@ impl<'a> Table<'a> {
         if let Some(i) = scroll_to {
             t = t.scroll_to_row(i, None);
         }
-        for (i, &c) in shown.iter().enumerate() {
+        for i in 0..shown.len() {
             // No handle after the last column: it only resized empty space, and sat right beside
             // the scrollbar, where it got grabbed by mistake.
             let last = i + 1 == shown.len();
-            t = t.column(if last { cols[c].width.resizable(false) } else { with_saved_width(key, c, cols[c].width) });
+            let col = Column { clip: widths[i].clip || refit, ..widths[i] }.build(fitted[i]);
+            t = t.column(if last || refit { col.resizable(false) } else { col });
         }
         // The scrollbar floats over the table's right edge, so a right-aligned last column ("1,766
         // MB") had its end under the bar. An empty sliver after it adds one column gap there, which
         // the bar fits in; header and values move together, so they stay lined up.
-        let gutter = self.vscroll;
         if gutter {
             t = t.column(egui_extras::Column::exact(1.0).resizable(false));
         }
@@ -545,7 +612,7 @@ impl<'a> Table<'a> {
                     }
                 });
                 if i + 1 < shown.len() {
-                    track_width(&ctx, key, c, rect.width(), held);
+                    track_width(&ctx, key, c, rect.width(), held && !refit);
                 }
             }
             if gutter {
@@ -621,7 +688,19 @@ pub fn right(ui: &mut Ui, add: impl FnOnce(&mut Ui)) {
 
 #[cfg(test)]
 mod tests {
-    use super::moved;
+    use super::{fit, moved};
+
+    // In a narrow window the last columns (a service's PID, an app's energy) were pushed past the
+    // edge while the others kept their full width.
+    #[test]
+    fn columns_shrink_to_fit_before_any_is_cut_off() {
+        let cols = [(240.0, 120.0), (150.0, 80.0), (64.0, 64.0)];
+        let narrow = fit(&cols, 360.0);
+        assert!((narrow.iter().sum::<f32>() - 360.0).abs() < 0.01);
+        assert!(narrow.iter().zip(&cols).all(|(w, c)| *w >= c.1));
+        // No room even for the minimums: they hold, rather than going on towards zero.
+        assert_eq!(fit(&cols, 100.0), [120.0, 80.0, 64.0]);
+    }
 
     // Off-by-one when dropping to the right: the item's own slot disappears once it's removed.
     #[test]

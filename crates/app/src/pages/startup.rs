@@ -136,7 +136,7 @@ impl StartupPage {
         p: Palette,
     ) {
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         // Items to switch, set from a cell (the checkbox), the row's menu and Space, so shared
         // through a RefCell.
         let toggle: std::cell::RefCell<Vec<StartupItem>> = Default::default();

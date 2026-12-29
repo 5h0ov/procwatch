@@ -140,7 +140,7 @@ impl ConnectionsPage {
         p: Palette,
     ) {
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         let mut close: Vec<Connection> = Vec::new();
         let cols = [
             columns::Col::text("Process", Column::initial(200.0).at_least(110.0).clip(true)),

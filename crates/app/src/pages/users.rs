@@ -109,7 +109,7 @@ fn user(ui: &mut Ui, s: &UserSession, rows: &[&ProcessRow], t: &Totals, single: 
 /// header is clicked).
 fn procs(ui: &mut Ui, s: &UserSession, rows: &[&ProcessRow], shown: usize, p: Palette) {
     use crate::widgets::columns;
-    use egui_extras::Column;
+    use crate::widgets::columns::Column;
     let key = format!("users:{}", s.user);
     let sort = columns::sort(&key, columns::SortState { col: 2, asc: false });
     let mut rows = rows.to_vec();

@@ -67,7 +67,7 @@ pub fn pane(ui: &mut Ui, pane: HwPane, snap: &Snapshot, h: &SystemHistory, p: Pa
         ),
         HwPane::TopMemory => {
             use crate::widgets::columns;
-            use egui_extras::Column;
+            use crate::widgets::columns::Column;
             const KEY: &str = "hw:mem-top";
             let name = |r: &ProcessRow| match &r.role {
                 Some(role) => format!("{} · {role}", r.name),

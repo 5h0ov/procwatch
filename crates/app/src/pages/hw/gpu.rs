@@ -116,7 +116,7 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
                 return;
             }
             use crate::widgets::columns;
-            use egui_extras::Column;
+            use crate::widgets::columns::Column;
             // One key for every GPU's list: GPU ids can change between boots, and it's the same table.
             const KEY: &str = "hw:gpu-processes";
             // The 15 busiest, busiest first; other sorts reorder those 15 (or, by memory, pick the
@@ -133,9 +133,10 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
                 _ => columns::by(memory(a), memory(b), sort.asc),
             });
             let cols = [
-                columns::Col::text("Process", Column::remainder().at_least(100.0).clip(true)),
-                columns::Col::num("GPU", Column::initial(64.0).at_least(52.0)),
-                columns::Col::num("Memory", Column::initial(90.0).at_least(70.0)),
+                columns::Col::text("Process", Column::remainder().at_least(70.0).clip(true)),
+                columns::Col::num("GPU", Column::initial(56.0).at_least(52.0)),
+                // Left out of a card too narrow for it, rather than cut off.
+                columns::Col::num("Memory", Column::initial(76.0).at_least(70.0)).shown(ui.available_width() >= 232.0),
             ];
             let cell = |ui: &mut Ui, r: usize, c: usize| {
                 let (name, u) = &rows[r];

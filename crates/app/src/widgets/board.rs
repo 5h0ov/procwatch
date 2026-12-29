@@ -376,6 +376,19 @@ impl<P: Clone + PartialEq + Serialize + DeserializeOwned> Board<P> {
         self.settled = self.tree.clone();
     }
 
+    /// Hides a card where it can't have anything to show, or shows it again. It keeps its place.
+    pub fn set_shown(&mut self, pane: &P, shown: bool)
+    where
+        P: PartialEq,
+    {
+        let Some(id) = self.tree.tiles.find_pane(pane) else { return };
+        if self.tree.tiles.is_visible(id) != shown {
+            self.tree.tiles.set_visible(id, shown);
+            // Not the user's edit: no undo step for it.
+            self.settled = self.tree.clone();
+        }
+    }
+
     /// "Reset layout" can be undone too.
     pub fn reset(&mut self, default: Tree<P>) {
         self.push_undo(self.tree.clone());
@@ -555,13 +568,12 @@ impl<P> Behavior<P> for BoardBehavior<'_, P> {
                 if ui.rect_contains_pointer(bar) {
                     ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
                 }
-                ui.painter().text(
-                    bar.left_center() + egui::vec2(12.0, 1.0),
-                    egui::Align2::LEFT_CENTER,
-                    title,
-                    egui::FontId::proportional(12.5),
-                    p.muted,
-                );
+                let mut job =
+                    egui::text::LayoutJob::simple_singleline(title, egui::FontId::proportional(12.5), p.muted);
+                job.wrap = egui::text::TextWrapping::truncate_at_width((rect.width() - 24.0).max(20.0));
+                let title = ui.painter().layout_job(job);
+                let at = bar.left_center() + egui::vec2(12.0, 1.0 - title.size().y / 2.0);
+                ui.painter().galley(at, title, p.muted);
                 let body = egui::Rect::from_min_max(
                     egui::pos2(rect.left() + 12.0, bar.bottom()),
                     rect.max - egui::vec2(12.0, 10.0),

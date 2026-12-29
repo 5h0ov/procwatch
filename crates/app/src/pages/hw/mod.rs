@@ -157,6 +157,10 @@ pub fn show(
     if fan.is_some() {
         board.add_missing(&[HwPane::Fan], true);
     }
+    // Every GPU shares one layout, but only a graphics card has a fan.
+    let fanless = matches!(page, Page::Gpu(id)
+        if snap.hardware.gpus.iter().any(|g| &g.id == id && g.kind != procwatch_core::hardware::GpuKind::Discrete));
+    board.set_shown(&HwPane::Fan, !fanless);
     board.ui(ui, p, &|pane| Frame::Titled(pane.title().into()), &mut |ui, pane| {
         if *pane == HwPane::Fan {
             fan_pane(ui, fan, page, snap, p);
@@ -338,10 +342,19 @@ pub fn facts(ui: &mut Ui, id: &str, items: &[(&str, String)], p: Palette) {
     let max_pairs = ((ui.available_width() / PAIR_W).floor() as usize).clamp(1, items.len().max(1));
     let rows_fit = ((ui.available_height() / ROW_H).floor() as usize).max(1);
     let pairs = items.len().div_ceil(rows_fit).clamp(1, max_pairs);
+    // A narrow tile gives up the space between columns before it cuts off values. Decided from the
+    // labels, which don't change, so nothing shifts as the numbers do.
+    const VALUE_W: f32 = 120.0;
+    let width_of =
+        |k: &str| ui.painter().layout_no_wrap(k.to_owned(), egui::FontId::proportional(12.5), p.muted).size().x;
+    let labels: f32 =
+        (0..pairs).map(|c| items.iter().skip(c).step_by(pairs).map(|(k, _)| width_of(k)).fold(0.0, f32::max)).sum();
+    let roomy = labels + pairs as f32 * (VALUE_W + 28.0) <= ui.available_width();
+    let gap = if roomy { 28.0 } else { 10.0 };
     // The scroll is what the comment above promises: without it, rows past the tile's bottom (a
     // disk's health and temperature) were cut off with nothing to say they were there.
     egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
-        egui::Grid::new(id).num_columns(pairs * 2).spacing([28.0, 8.0]).show(ui, |ui| {
+        egui::Grid::new(id).num_columns(pairs * 2).spacing([gap, 8.0]).show(ui, |ui| {
             for row in items.chunks(pairs) {
                 for (k, v) in row {
                     ui.label(RichText::new(*k).size(12.5).color(p.muted));

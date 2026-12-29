@@ -267,7 +267,7 @@ impl BenchmarkPage {
             return;
         }
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         const KEY: &str = "benchmark:history";
         // Newest first ("YYYY-MM-DD HH:MM" sorts as text); runs in the same minute keep the
         // history's own order, which is newest first too.

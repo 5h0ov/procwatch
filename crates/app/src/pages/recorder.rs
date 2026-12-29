@@ -147,7 +147,7 @@ impl RecorderPage {
         let mut open = None;
         let mut delete = None;
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         const KEY: &str = "recorder:recordings";
         // Names are start times, so newest first.
         let sort = columns::sort(KEY, columns::SortState { col: 0, asc: false });
@@ -339,7 +339,7 @@ fn moment(ui: &mut Ui, f: &recorder::Frame, p: Palette) {
         }
     }
     use crate::widgets::columns;
-    use egui_extras::Column;
+    use crate::widgets::columns::Column;
     const KEY: &str = "recorder:moment";
     // Busiest first: most CPU, then most power.
     let sort = columns::sort(KEY, columns::SortState { col: 1, asc: false });
@@ -385,7 +385,7 @@ fn whole(ui: &mut Ui, o: &mut Opened, p: Palette) {
     ui.label(RichText::new("Whole recording").size(14.0).color(p.text));
     ui.add_space(4.0);
     use crate::widgets::columns;
-    use egui_extras::Column;
+    use crate::widgets::columns::Column;
     // The same table as everywhere else: click to sort (again to reverse), drag to reorder.
     let sort = columns::sort("recorder", columns::SortState { col: 1, asc: false });
     o.summary.sort_by(|a, b| {

@@ -178,7 +178,7 @@ impl ServicesPage {
         p: Palette,
     ) {
         use crate::widgets::columns;
-        use egui_extras::Column;
+        use crate::widgets::columns::Column;
         let mut action: Vec<(String, String, Op)> = Vec::new();
         let cols = [
             columns::Col::text("Name", Column::initial(240.0).at_least(120.0).clip(true)),

@@ -242,7 +242,7 @@ fn table(
     p: Palette,
 ) {
     use crate::widgets::columns;
-    use egui_extras::Column;
+    use crate::widgets::columns::Column;
     let w = ui.available_width();
     let show_extremes = w >= 330.0;
     let show_chart = w >= 250.0;
@@ -262,9 +262,11 @@ fn table(
     }
     // Narrow tiles hide Min and Max but keep their places in the saved order. The chart stays
     // last, unnamed.
+    // In the narrowest tiles the name gives way first: it's readable on hover, the value isn't.
+    let name = if show_chart { Column::initial(170.0).at_least(90.0) } else { Column::remainder().at_least(28.0) };
     let cols = [
-        columns::Col::text("Sensor", Column::auto().at_least(90.0).clip(true)),
-        columns::Col::num("Now", Column::initial(76.0).at_least(60.0)),
+        columns::Col::text("Sensor", name.clip(true)),
+        columns::Col::num("Now", Column::initial(76.0).at_least(58.0)),
         columns::Col::num("Min", Column::initial(70.0).at_least(56.0)).shown(show_extremes),
         columns::Col::num("Max", Column::initial(70.0).at_least(56.0)).shown(show_extremes),
         columns::Col::pinned(Column::remainder().at_least(40.0)).shown(show_chart),
