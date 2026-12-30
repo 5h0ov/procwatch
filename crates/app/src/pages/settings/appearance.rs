@@ -30,6 +30,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
                 choices.push((Backdrop::Acrylic, "Acrylic"));
                 choices.push((Backdrop::Glass, "Glass"));
                 choices.push((Backdrop::TintedGlass, "Tinted glass"));
+                choices.push((Backdrop::FrostedGlass, "Frosted glass"));
             }
             // A saved Blur where plain blur doesn't exist is drawn as Acrylic; show it that way.
             if s.backdrop == Backdrop::Blur && !caps.plain_blur {

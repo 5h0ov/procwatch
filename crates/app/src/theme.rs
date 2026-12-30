@@ -1,7 +1,7 @@
 //! Colours and fonts. Neutral greys, one accent colour (charts and the selected item only),
 //! no shadows or gradients.
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
-use procwatch_core::settings::{Backdrop, Theme, ThemePreset};
+use procwatch_core::settings::{Backdrop, Theme, ThemePreset, MIN_OPACITY};
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -20,7 +20,7 @@ pub struct Palette {
 /// Background opacity (1.0 = solid). Set by `apply`; read by every palette lookup.
 static OPACITY_BITS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0x3F80_0000); // 1.0
 
-/// 0: flat panels. 1: glass. 2: glass coloured with the accent. Set by `apply`.
+/// 0: flat panels. 1: glass. 2: glass coloured with the accent. 3: glass with grain. Set by `apply`.
 static GLASS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
 fn glass() -> u8 {
@@ -71,7 +71,7 @@ pub fn palette(dark: bool, accent: [u8; 3]) -> Palette {
     let p = base_palette(dark, accent);
     let o = opacity();
     if glass() > 0 {
-        return glass_palette(p, dark, o, glass() == 2);
+        return glass_palette(p, dark, o, glass());
     }
     // Only backgrounds fade; text, borders and the accent stay solid so everything stays readable.
     // The page (and sidebar) take the chosen opacity. Cards and hover highlights sit on the page and
@@ -85,34 +85,63 @@ pub fn palette(dark: bool, accent: [u8; 3]) -> Palette {
         hover: with_alpha(p.hover, on_page((o + 0.12).clamp(0.85, 1.0), o)),
         // Lines fade too (never fully), or they stand out as hard strokes over what's behind.
         border: with_alpha(p.border, 0.3 + 0.7 * o),
+        // Greys that are easy to read on a flat colour get lost over what's behind.
+        muted: p.muted.lerp_to_gamma(p.text, 1.2 * (1.0 - o).min(0.5)),
         ..p
     }
 }
 
 /// The blur shows through a thin film of the theme's background, and panels lighten it (or, in a
 /// light theme, whiten it) instead of covering it with a colour of their own.
-fn glass_palette(p: Palette, dark: bool, o: f32, tinted: bool) -> Palette {
-    // Never less film than this, or text is lost over a white window (or, in a light theme, a black one).
-    let film = GLASS_FILM + (1.0 - GLASS_FILM) * o;
+fn glass_palette(p: Palette, dark: bool, o: f32, kind: u8) -> Palette {
+    // The slider's far end leaves the thinnest film: a little always stays, for text over a white
+    // window (or, in a light theme, a black one). Frosted glass is milkier than clear glass.
+    let least = if kind == 3 { FROSTED_FILM } else { GLASS_FILM };
+    let film = film(least, o);
+    let tinted = kind == 2;
+    // A darker (or whiter) film keeps text as readable while covering less of what's behind. Near
+    // solid it returns to the theme's own colour.
+    let deep = |c: Color32| c.lerp_to_gamma(if dark { Color32::BLACK } else { Color32::WHITE }, 0.6 * (1.0 - film));
     let (panel, edge, hover) = if dark { (0.07, 0.18, 0.14) } else { (0.34, 0.70, 0.60) };
     let tint = |c: Color32| if tinted { c.lerp_to_gamma(p.accent, if dark { 0.45 } else { 0.35 }) } else { c };
     let white = |a| with_alpha(Color32::WHITE, a);
     let text = p.text.lerp_to_gamma(if dark { Color32::WHITE } else { Color32::BLACK }, 0.6);
     Palette {
-        bg: with_alpha(tint(p.bg), film),
-        sidebar: with_alpha(tint(p.sidebar), (film + 0.12).min(1.0)),
+        bg: with_alpha(deep(tint(p.bg)), film),
+        sidebar: with_alpha(deep(tint(p.sidebar)), (film + 0.08).min(1.0)),
         card: white(panel),
         popup: tint(p.popup),
         hover: white(hover),
         border: white(edge),
         // Greys that are easy to read on a flat colour get lost over a moving background.
         text,
-        muted: p.muted.lerp_to_gamma(text, 0.55),
+        muted: p.muted.lerp_to_gamma(text, 0.7),
         ..p
     }
 }
 
-const GLASS_FILM: f32 = 0.50;
+/// How much of the theme's colour covers what's behind: `least` at the slider's far end, all at solid.
+fn film(least: f32, opacity: f32) -> f32 {
+    least + (1.0 - least) * ((opacity - MIN_OPACITY) / (1.0 - MIN_OPACITY)).clamp(0.0, 1.0)
+}
+
+/// Acrylic keeps more of the theme's colour than glass: the calm, easy-to-read one.
+const ACRYLIC_FILM: f32 = 0.62;
+const GLASS_FILM: f32 = 0.38;
+const FROSTED_FILM: f32 = 0.44;
+
+/// Frosted glass's grain, over the whole window: call before the panels are drawn. Nothing on the
+/// other backgrounds.
+pub fn grain(painter: &egui::Painter, rect: egui::Rect, p: Palette) {
+    if glass() == 3 {
+        // The page's film goes on top and hides part of it: draw it that much stronger.
+        let seen = 1.0 - p.bg.a() as f32 / 255.0;
+        crate::grain::paint(painter, rect, GRAIN / seen.max(GRAIN));
+    }
+}
+
+/// How light or dark the strongest speck looks.
+const GRAIN: f32 = 0.09;
 
 /// A panel's background (every card on every page). Glass also gets a bright line along its top
 /// edge, where light catches it.
@@ -168,7 +197,8 @@ fn preset() -> ThemePreset {
     ThemePreset::ALL[PRESET.load(std::sync::atomic::Ordering::Relaxed).min(ThemePreset::ALL.len() - 1)]
 }
 
-/// A preset's colours from its published palette: bg, sidebar, card, border, text, muted, hover,
+/// A preset's colours from its published palette, with greys moved where needed so that muted text
+/// is readable on every surface (4.5:1, also on a hovered row) and card edges can be seen: bg, sidebar, card, border, text, muted, hover,
 /// accent (charts and selection).
 fn preset_palette(t: ThemePreset) -> Option<Palette> {
     let c = |v: u32| Color32::from_rgb((v >> 16) as u8, (v >> 8) as u8, v as u8);
@@ -186,27 +216,27 @@ fn preset_palette(t: ThemePreset) -> Option<Palette> {
     Some(match t {
         ThemePreset::Default => return None,
         ThemePreset::GitHubDark => p([0x0D1117, 0x010409, 0x161B22, 0x30363D, 0xE6EDF3, 0x8D96A0, 0x21262D, 0x2F81F7]),
-        ThemePreset::OneDark => p([0x282C34, 0x21252B, 0x2C313A, 0x3E4451, 0xDCDFE4, 0x9DA5B4, 0x353B45, 0x61AFEF]),
-        ThemePreset::Dracula => p([0x282A36, 0x21222C, 0x343746, 0x44475A, 0xF8F8F2, 0x9EA4C9, 0x44475A, 0xBD93F9]),
-        ThemePreset::Nord => p([0x2E3440, 0x2B303B, 0x3B4252, 0x434C5E, 0xECEFF4, 0xA3ADC2, 0x434C5E, 0x88C0D0]),
-        ThemePreset::Monokai => p([0x272822, 0x1E1F1C, 0x31322C, 0x49483E, 0xF8F8F2, 0xA59F85, 0x3E3D32, 0xA6E22E]),
+        ThemePreset::OneDark => p([0x282C34, 0x21252B, 0x2F343E, 0x434955, 0xDCDFE4, 0x9DA5B4, 0x353B45, 0x61AFEF]),
+        ThemePreset::Dracula => p([0x282A36, 0x21222C, 0x343746, 0x4B4E61, 0xF8F8F2, 0xB0B5D1, 0x44475A, 0xBD93F9]),
+        ThemePreset::Nord => p([0x2E3440, 0x2B303B, 0x3B4252, 0x4D5667, 0xECEFF4, 0xB3BCCD, 0x434C5E, 0x88C0D0]),
+        ThemePreset::Monokai => p([0x272822, 0x1E1F1C, 0x31322C, 0x49483E, 0xF8F8F2, 0xACA78F, 0x3E3D32, 0xA6E22E]),
         ThemePreset::SolarizedDark => {
-            p([0x002B36, 0x00252F, 0x073642, 0x0E4552, 0xEEE8D5, 0x93A1A1, 0x0B3F4C, 0x268BD2])
+            p([0x002B36, 0x00252F, 0x073642, 0x174C57, 0xEEE8D5, 0x98A5A4, 0x0B3F4C, 0x268BD2])
         }
-        ThemePreset::GruvboxDark => p([0x282828, 0x1D2021, 0x32302F, 0x504945, 0xEBDBB2, 0xA89984, 0x3C3836, 0xFABD2F]),
+        ThemePreset::GruvboxDark => p([0x282828, 0x1D2021, 0x32302F, 0x504945, 0xEBDBB2, 0xAFA089, 0x3C3836, 0xFABD2F]),
         ThemePreset::CatppuccinMocha => {
-            p([0x1E1E2E, 0x181825, 0x262637, 0x313244, 0xCDD6F4, 0xA6ADC8, 0x313244, 0x89B4FA])
+            p([0x1E1E2E, 0x181825, 0x262637, 0x3A3C4F, 0xCDD6F4, 0xA6ADC8, 0x313244, 0x89B4FA])
         }
-        ThemePreset::TokyoNight => p([0x1A1B26, 0x16161E, 0x1F2335, 0x292E42, 0xC0CAF5, 0x9AA5CE, 0x292E42, 0x7AA2F7]),
-        ThemePreset::GitHubLight => p([0xFFFFFF, 0xF6F8FA, 0xFFFFFF, 0xD0D7DE, 0x1F2328, 0x656D76, 0xEAEEF2, 0x0969DA]),
+        ThemePreset::TokyoNight => p([0x1A1B26, 0x16161E, 0x1F2335, 0x34394F, 0xC0CAF5, 0x9AA5CE, 0x292E42, 0x7AA2F7]),
+        ThemePreset::GitHubLight => p([0xF6F8FA, 0xEFF2F5, 0xFFFFFF, 0xD0D7DE, 0x1F2328, 0x636B74, 0xEAEEF2, 0x0969DA]),
         ThemePreset::SolarizedLight => {
-            p([0xFDF6E3, 0xEEE8D5, 0xFFFBEF, 0xDDD6C1, 0x073642, 0x5F737A, 0xE9E2CC, 0x268BD2])
+            p([0xFDF6E3, 0xEEE8D5, 0xFFFBEF, 0xDDD6C1, 0x073642, 0x506970, 0xE9E2CC, 0x268BD2])
         }
         ThemePreset::GruvboxLight => {
-            p([0xFBF1C7, 0xF2E5BC, 0xFFF8DA, 0xD5C4A1, 0x3C3836, 0x7C6F64, 0xEBDBB2, 0xB57614])
+            p([0xFBF1C7, 0xF2E5BC, 0xFFF8DA, 0xD5C4A1, 0x3C3836, 0x695F57, 0xEBDBB2, 0xB57614])
         }
         ThemePreset::CatppuccinLatte => {
-            p([0xEFF1F5, 0xE6E9EF, 0xFFFFFF, 0xCCD0DA, 0x4C4F69, 0x6C6F85, 0xDCE0E8, 0x1E66F5])
+            p([0xEFF1F5, 0xE6E9EF, 0xFFFFFF, 0xCCD0DA, 0x4C4F69, 0x5F627A, 0xDCE0E8, 0x1E66F5])
         }
     })
 }
@@ -224,7 +254,7 @@ pub fn default_palette(dark: bool, accent: [u8; 3]) -> Palette {
             sidebar: Color32::from_rgb(0x19, 0x1A, 0x1C),
             card: Color32::from_rgb(0x24, 0x25, 0x29),
             popup: Color32::from_rgb(0x24, 0x25, 0x29),
-            border: Color32::from_rgb(0x30, 0x32, 0x37),
+            border: Color32::from_rgb(0x39, 0x3B, 0x40),
             text: Color32::from_rgb(0xE4, 0xE5, 0xE8),
             muted: Color32::from_rgb(0x9A, 0x9C, 0xA3),
             hover: Color32::from_rgb(0x2B, 0x2D, 0x31),
@@ -236,9 +266,9 @@ pub fn default_palette(dark: bool, accent: [u8; 3]) -> Palette {
             sidebar: Color32::from_rgb(0xEE, 0xEF, 0xF1),
             card: Color32::WHITE,
             popup: Color32::WHITE,
-            border: Color32::from_rgb(0xDD, 0xDE, 0xE2),
+            border: Color32::from_rgb(0xD8, 0xD9, 0xDE),
             text: Color32::from_rgb(0x1D, 0x1E, 0x21),
-            muted: Color32::from_rgb(0x6A, 0x6D, 0x75),
+            muted: Color32::from_rgb(0x65, 0x68, 0x70),
             hover: Color32::from_rgb(0xE6, 0xE7, 0xEA),
             accent,
         }
@@ -299,10 +329,18 @@ pub fn apply(
     let glass = match backdrop {
         Backdrop::Glass => 1,
         Backdrop::TintedGlass => 2,
+        Backdrop::FrostedGlass => 3,
         _ => 0,
     };
     GLASS.store(glass, std::sync::atomic::Ordering::Relaxed);
     PRESET.store(ThemePreset::ALL.iter().position(|t| *t == preset).unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+    // Blur is only its own choice where Windows has it; elsewhere a saved one is drawn as Acrylic.
+    let acrylic = match backdrop {
+        Backdrop::Acrylic => true,
+        Backdrop::Blur => !procwatch_platform::caps().plain_blur,
+        _ => false,
+    };
+    let opacity = if acrylic { film(ACRYLIC_FILM, opacity) } else { opacity };
     OPACITY_BITS.store(opacity.clamp(0.0, 1.0).to_bits(), std::sync::atomic::Ordering::Relaxed);
     // An app, not a document: labels shouldn't select like text on a web page.
     ctx.all_styles_mut(|s| {

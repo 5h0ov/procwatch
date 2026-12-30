@@ -52,11 +52,13 @@ pub enum Backdrop {
     Glass,
     /// Glass coloured with the accent.
     TintedGlass,
+    /// Glass with a fine grain, like frosted glass.
+    FrostedGlass,
 }
 
 impl Backdrop {
     pub fn is_glass(self) -> bool {
-        matches!(self, Backdrop::Glass | Backdrop::TintedGlass)
+        matches!(self, Backdrop::Glass | Backdrop::TintedGlass | Backdrop::FrostedGlass)
     }
 }
 

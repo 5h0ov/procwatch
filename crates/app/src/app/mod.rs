@@ -260,6 +260,7 @@ impl procwatch_window::App for App {
         if self.backdrop() == settings::Backdrop::Off {
             ui.painter().rect_filled(ui.ctx().content_rect(), 0.0, p.sidebar);
         }
+        theme::grain(ui.painter(), ui.ctx().content_rect(), p);
         if procwatch_platform::caps().custom_title_bar {
             egui::Panel::top("title_bar")
                 // No hard lines: they show as black strokes over a blurred or clear background.

@@ -114,25 +114,14 @@ impl App {
     }
 }
 
-/// Sets the blur behind the window and the title bar style: Blur is an untinted blur, Acrylic is
-/// tinted with the theme's background. Clear and Opaque have no blur.
+/// Sets the blur behind the window and the title bar style. Clear and Opaque have no blur.
 pub(super) fn apply_backdrop(hwnd: isize, backdrop: settings::Backdrop, dark: bool) {
     if hwnd == 0 {
         return;
     }
-    // The theme's background colour, so the blur blends with procwatch instead of colouring it.
-    let [r, g, b] = if dark { [0x1E, 0x1F, 0x22] } else { [0xF7, 0xF7, 0xF8] };
-    use procwatch_platform::Blur;
-    let blur = match backdrop {
-        // A saved Blur on a Windows build without plain blur falls back to Acrylic.
-        settings::Backdrop::Blur if procwatch_platform::caps().plain_blur => Some(Blur::Plain),
-        // Frosted: half the theme colour over the blur. (A fully transparent tint draws black.)
-        settings::Backdrop::Blur | settings::Backdrop::Acrylic => Some(Blur::Acrylic([r, g, b, 0x80])),
-        // True colours: the theme's film comes from procwatch's own drawing (`theme::glass_palette`),
-        // so changing theme asks nothing of the compositor.
-        settings::Backdrop::Glass | settings::Backdrop::TintedGlass => Some(Blur::Plain),
-        settings::Backdrop::Off | settings::Backdrop::Clear => None,
-    };
+    // The theme's colour over the blur comes from procwatch's own drawing (`theme::palette`), so
+    // changing theme asks nothing of the compositor.
+    let blur = !matches!(backdrop, settings::Backdrop::Off | settings::Backdrop::Clear);
     procwatch_platform::set_backdrop(hwnd, blur, dark);
 }
 

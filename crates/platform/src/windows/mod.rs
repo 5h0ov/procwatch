@@ -143,7 +143,7 @@ pub fn work_area() -> Option<[f32; 4]> {
 /// Mica/Acrylic backdrops it works with a transparent OpenGL window and even with "Transparency
 /// effects" turned off. It's undocumented but stable since Windows 10; if it's missing, nothing
 /// happens. Plain blur only exists up to Windows 11 build 22000 (see `plain_blur_supported`).
-pub fn set_backdrop(hwnd: isize, blur: Option<crate::Blur>, dark: bool) {
+pub fn set_backdrop(hwnd: isize, blur: bool, dark: bool) {
     use windows::core::s;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::Graphics::Dwm::{DwmSetWindowAttribute, DWMWA_USE_IMMERSIVE_DARK_MODE};
@@ -172,7 +172,7 @@ pub fn set_backdrop(hwnd: isize, blur: Option<crate::Blur>, dark: bool) {
     // theme change, with Opaque and no blur ever turned on, was followed by a blue screen (kernel
     // heap corruption, from a driver), so procwatch sends nothing it doesn't have to.
     use std::sync::Mutex;
-    static LAST: Mutex<Option<(isize, Option<crate::Blur>, bool)>> = Mutex::new(None);
+    static LAST: Mutex<Option<(isize, bool, bool)>> = Mutex::new(None);
     static BLUR_EVER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
     let prev = last.filter(|l| l.0 == hwnd);
@@ -180,10 +180,10 @@ pub fn set_backdrop(hwnd: isize, blur: Option<crate::Blur>, dark: bool) {
     drop(last);
     let dark_changed = prev.is_none_or(|p| p.2 != dark);
     let blur_changed = prev.is_none_or(|p| p.1 != blur);
-    if blur.is_some() {
+    if blur {
         BLUR_EVER.store(true, std::sync::atomic::Ordering::Relaxed);
     }
-    let blur_call = blur_changed && (blur.is_some() || BLUR_EVER.load(std::sync::atomic::Ordering::Relaxed));
+    let blur_call = blur_changed && (blur || BLUR_EVER.load(std::sync::atomic::Ordering::Relaxed));
 
     let h = HWND(hwnd as *mut _);
     let dark_i: i32 = dark.into();
@@ -198,17 +198,16 @@ pub fn set_backdrop(hwnd: isize, blur: Option<crate::Blur>, dark: bool) {
         let Some(f) = GetProcAddress(user32, s!("SetWindowCompositionAttribute")) else { return };
         let set: unsafe extern "system" fn(HWND, *mut CompositionData) -> i32 = std::mem::transmute(f);
         // With this flag Windows uses the tint, and also evens out the brightness of what's behind
-        // towards it, however faint the tint is: over a dark tint, white comes out dark grey.
+        // towards it, however faint the tint is: over a dark tint, white comes out dark grey, and
+        // the window looks solid. So blur goes without it, and procwatch draws its own tint.
         const USE_TINT: i32 = 2;
-        let (state, flags, [r, g, b, a]) = match blur {
-            None => (ACCENT_DISABLED, USE_TINT, [0; 4]),
-            Some(crate::Blur::Plain) if plain_blur_supported() => (ACCENT_ENABLE_BLURBEHIND, USE_TINT, [0; 4]),
+        let (state, flags) = match blur {
+            false => (ACCENT_DISABLED, USE_TINT),
+            true if plain_blur_supported() => (ACCENT_ENABLE_BLURBEHIND, USE_TINT),
             // Newer builds: acrylic without its tint is a plain blur.
-            Some(crate::Blur::Plain) => (ACCENT_ENABLE_ACRYLICBLURBEHIND, 0, [0; 4]),
-            Some(crate::Blur::Acrylic(tint)) => (ACCENT_ENABLE_ACRYLICBLURBEHIND, USE_TINT, tint),
+            true => (ACCENT_ENABLE_ACRYLICBLURBEHIND, 0),
         };
-        let mut accent =
-            AccentPolicy { state, flags, gradient_abgr: u32::from_le_bytes([r, g, b, a]), animation_id: 0 };
+        let mut accent = AccentPolicy { state, flags, gradient_abgr: 0, animation_id: 0 };
         let mut data = CompositionData {
             attribute: WCA_ACCENT_POLICY,
             data: &mut accent,

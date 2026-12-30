@@ -68,7 +68,7 @@ pub fn work_area() -> Option<[f32; 4]> {
     None
 }
 
-pub fn set_backdrop(_hwnd: isize, _blur: Option<crate::Blur>, _dark: bool) {}
+pub fn set_backdrop(_hwnd: isize, _blur: bool, _dark: bool) {}
 
 impl procwatch_core::services::ServiceManager for Unsupported {
     fn list(&mut self) -> Result<Vec<procwatch_core::services::Service>, procwatch_core::actions::ActionError> {

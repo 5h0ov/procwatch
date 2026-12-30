@@ -129,18 +129,10 @@ pub(crate) fn watched() -> bool {
     WATCHED.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// What the OS blurs behind a window.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Blur {
-    /// Untinted blur, in the true colours of what's behind (where `caps().plain_blur` or `acrylic`).
-    Plain,
-    /// Frosted blur with an RGBA tint.
-    Acrylic([u8; 4]),
-}
-
-/// Blur behind the window (`None` = none) and dark title bar. `hwnd` is the native window handle.
+/// Blur behind the window, untinted, in the true colours of what's there (where `caps().plain_blur`
+/// or `acrylic`), and dark title bar. `hwnd` is the native window handle.
 /// A no-op where the OS has no such effect.
-pub fn set_backdrop(hwnd: isize, blur: Option<Blur>, dark: bool) {
+pub fn set_backdrop(hwnd: isize, blur: bool, dark: bool) {
     os::set_backdrop(hwnd, blur, dark)
 }
 
@@ -163,7 +155,7 @@ pub struct Caps {
     pub tray: bool,
     /// The OS has a plain blur of its own (Windows 10 and early Windows 11 builds).
     pub plain_blur: bool,
-    /// `Blur::Acrylic` works.
+    /// Blur strong enough for Acrylic and the glass backgrounds works.
     pub acrylic: bool,
     /// The system's task manager can be redirected to procwatch (`taskmgr`).
     pub taskmgr_redirect: bool,

@@ -5,6 +5,7 @@ mod actions_ui;
 mod app;
 mod elevate;
 mod format;
+mod grain;
 mod nav;
 mod pages;
 mod sidebar;
