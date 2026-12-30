@@ -207,6 +207,10 @@ pub struct Settings {
     pub close_to_tray: bool,
     /// Look for a newer release at start and every 6 hours (one request to GitHub).
     pub check_updates: bool,
+    /// The version last opened, to offer its notes once after an update. A settings file from
+    /// before this was kept has none, which counts as an update; a new install starts at its own.
+    #[serde(default)]
+    pub seen_version: String,
     /// The sidebar shows icons only (names appear on hover).
     pub sidebar_collapsed: bool,
     /// How `pw tui` was last left (owned by the CLI).
@@ -269,6 +273,7 @@ impl Default for Settings {
             start_minimized: true,
             close_to_tray: false,
             check_updates: true,
+            seen_version: env!("CARGO_PKG_VERSION").into(),
             sidebar_collapsed: false,
             terminal: TerminalView::default(),
         }

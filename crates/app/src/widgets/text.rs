@@ -31,6 +31,17 @@ pub fn hint(ui: &mut Ui, text: impl Into<String>, p: Palette) {
     ui.label(RichText::new(text).size(12.0).color(p.muted));
 }
 
+/// One point of a list, with a dot, wrapping under its own text.
+pub fn bullet(ui: &mut Ui, text: &str, p: Palette) {
+    ui.horizontal_top(|ui| {
+        // As tall as a line, so the dot is centred on the first one.
+        let line = ui.text_style_height(&egui::TextStyle::Body);
+        let (dot, _) = ui.allocate_exact_size(egui::vec2(12.0, line), egui::Sense::hover());
+        ui.painter().circle_filled(egui::pos2(dot.left() + 4.0, dot.center().y), 2.0, p.muted);
+        ui.add(egui::Label::new(RichText::new(text).color(p.text)).wrap());
+    });
+}
+
 /// `hint` with the first of `texts` (longest first) that fits what's left of the row; none if even
 /// the last doesn't, rather than drawing over the controls beside it.
 pub fn hint_that_fits(ui: &mut Ui, texts: Vec<String>, p: Palette) {

@@ -3,12 +3,13 @@
 //! nothing pops up or moves on the page. The button takes it from there: "Update available"
 //! downloads the installer and checks it against the release's checksums, then "Restart to update"
 //! runs it (it closes procwatch and starts the new version). Nothing downloads or installs until
-//! clicked. A copy unpacked from the zip opens the release page instead. Settings → Updates has the
-//! same step, the on/off switch and Check now.
+//! clicked. A copy unpacked from the zip opens the release page instead. The first start after an
+//! update offers "What's new" in the same place. Settings → Updates has the same step, the on/off
+//! switch and Check now.
 use crate::theme::Palette;
 use crate::widgets::dialog::button;
 use egui::{RichText, Ui};
-use procwatch_core::update::{self, Release};
+use procwatch_core::update::{self, Note, Release};
 use procwatch_platform::update::Install;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -57,6 +58,8 @@ struct State {
     phase: Phase,
     started: Instant,
     last_check: Option<Instant>,
+    /// First start after an update, and its notes haven't been opened yet.
+    updated: bool,
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
@@ -82,9 +85,16 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
         if !downloads().iter().any(|n| update::is_waiting(n, &current())) {
             let _ = std::fs::remove_dir_all(download_dir());
         }
-        State { phase: Phase::Idle, started: Instant::now(), last_check: None }
+        State { phase: Phase::Idle, started: Instant::now(), last_check: None, updated: false }
     });
     f(s)
+}
+
+/// procwatch started: `seen` is the version last opened, now this one.
+pub fn opened(seen: &mut String) {
+    let updated = update::just_updated(seen, &current());
+    with(|s| s.updated = updated);
+    *seen = current();
 }
 
 pub fn download_dir() -> std::path::PathBuf {
@@ -212,7 +222,7 @@ pub struct Pill {
 }
 
 pub fn pill() -> Option<Pill> {
-    let phase = with(|s| s.phase.clone());
+    let (phase, updated) = with(|s| (s.phase.clone(), s.updated));
     let (text, tip, progress, clickable) = match &phase {
         Phase::Available(r) if portable() => (
             "Update available".into(),
@@ -241,6 +251,12 @@ pub fn pill() -> Option<Pill> {
         Phase::UpdateFailed(r, e) => {
             ("Update failed · retry".into(), format!("procwatch {}: {e}\nClick to try again.", r.version), None, true)
         }
+        _ if updated => (
+            format!("What's new in {}", current()),
+            "procwatch was updated. Click to see what changed.".into(),
+            None,
+            true,
+        ),
         _ => return None,
     };
     Some(Pill { text, tip, progress, clickable })
@@ -248,13 +264,75 @@ pub fn pill() -> Option<Pill> {
 
 /// The title bar's update button was clicked.
 pub fn pill_clicked(ctx: &egui::Context) {
-    advance(ctx);
+    if with(|s| s.updated && s.phase.release().is_none()) {
+        whats_new();
+    } else {
+        advance(ctx);
+    }
 }
 
-/// "What's new" for the waiting update: its release page.
+/// Every version's notes, built in: What's new works offline.
+const CHANGELOG: &str = include_str!("../../../CHANGELOG.md");
+
+/// The open What's new panel.
+struct Notes {
+    title: String,
+    notes: Vec<Note>,
+    page: String,
+}
+
+static NOTES: Mutex<Option<Notes>> = Mutex::new(None);
+
+/// Opens What's new: the waiting update's notes (they came with the check) or, when none is
+/// waiting, this version's and all earlier ones, for whoever skipped a few.
 pub fn whats_new() {
-    if let Some(r) = with(|s| s.phase.release().cloned()) {
-        let _ = procwatch_platform::process_control().open_url(&r.page);
+    let open = match with(|s| s.phase.release().cloned()) {
+        Some(r) => {
+            Notes { title: format!("What's new in {}", r.version), notes: update::notes(&r.notes), page: r.page }
+        }
+        None => {
+            with(|s| s.updated = false);
+            Notes {
+                title: "What's new".into(),
+                notes: update::notes(update::released(CHANGELOG)),
+                page: update::release_page(&current()),
+            }
+        }
+    };
+    *NOTES.lock().unwrap() = Some(open);
+}
+
+/// Draws What's new while it's open. Call every frame.
+pub fn show_notes(ctx: &egui::Context, p: Palette) {
+    let mut open = NOTES.lock().unwrap();
+    let Some(n) = &*open else { return };
+    let body = |ui: &mut Ui| {
+        ui.spacing_mut().item_spacing.y = 6.0;
+        for (i, note) in n.notes.iter().enumerate() {
+            match note {
+                Note::Version(v) => {
+                    ui.add_space(if i == 0 { 0.0 } else { 18.0 });
+                    ui.label(RichText::new(v).size(15.0).strong().color(p.accent));
+                }
+                Note::Heading(h) => {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(h).strong().color(p.text));
+                }
+                Note::Bullet(b) => crate::widgets::text::bullet(ui, b, p),
+                Note::Text(t) => {
+                    ui.label(RichText::new(t).color(p.text));
+                }
+            }
+        }
+    };
+    let closed = crate::widgets::dialog::panel(ctx, "whats-new", p, &n.title, "", body, |ui| {
+        if button(ui, "Open on GitHub", None, p).clicked() {
+            let _ = procwatch_platform::process_control().open_url(&n.page);
+        }
+        false
+    });
+    if closed {
+        *open = None;
     }
 }
 
@@ -360,7 +438,7 @@ pub fn settings_version(ui: &mut Ui, p: Palette) {
                 check(ui.ctx());
             }
         }
-        if phase.release().is_some() && button(ui, "What's new", None, p).clicked() {
+        if button(ui, "What's new", None, p).clicked() {
             whats_new();
         }
     });

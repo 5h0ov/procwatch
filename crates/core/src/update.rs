@@ -7,9 +7,6 @@ use serde::Deserialize;
 /// Where releases are published. One request to this URL is the whole check.
 pub const LATEST_URL: &str = "https://api.github.com/repos/5h0ov/procwatch/releases/latest";
 
-/// The release page people can open to download by hand.
-pub const RELEASES_PAGE: &str = "https://github.com/5h0ov/procwatch/releases/latest";
-
 /// The newest published release, with what an update needs from it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Release {
@@ -53,6 +50,79 @@ struct GhAsset {
     size: u64,
 }
 
+/// The page of one version's release, with its notes.
+pub fn release_page(version: &str) -> String {
+    format!("https://github.com/5h0ov/procwatch/releases/tag/v{version}")
+}
+
+/// One paragraph of release notes, its Markdown marks removed.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Note {
+    /// "0.2.1 (2026-12-30)"
+    Version(String),
+    /// "Added", "Changed", "Fixed"
+    Heading(String),
+    Bullet(String),
+    Text(String),
+}
+
+/// The changelog's released versions, newest first (without its introduction and Unreleased).
+pub fn released(changelog: &str) -> &str {
+    let mut from = 0;
+    for line in changelog.split_inclusive('\n') {
+        if line.starts_with("## ") && !line.starts_with("## Unreleased") {
+            return &changelog[from..];
+        }
+        from += line.len();
+    }
+    ""
+}
+
+/// Reads release notes: the Markdown the changelog uses (headings, bullets, lines wrapped at 100).
+pub fn notes(md: &str) -> Vec<Note> {
+    let mut out: Vec<Note> = Vec::new();
+    // Whether the next line carries on the paragraph above.
+    let mut open = false;
+    for line in md.lines() {
+        let t = line.trim();
+        let note = if let Some(h) = t.strip_prefix("### ") {
+            Note::Heading(plain(h))
+        } else if let Some(v) = t.strip_prefix("## ") {
+            Note::Version(plain(v))
+        } else if let Some(b) = t.strip_prefix("- ") {
+            Note::Bullet(b.into())
+        } else if t.is_empty() {
+            open = false;
+            continue;
+        } else if let (true, Some(Note::Bullet(s) | Note::Text(s))) = (open, out.last_mut()) {
+            s.push(' ');
+            s.push_str(t);
+            continue;
+        } else {
+            Note::Text(t.into())
+        };
+        open = matches!(note, Note::Bullet(_) | Note::Text(_));
+        out.push(note);
+    }
+    // After joining: a link or bold text can run over a line's end.
+    for n in &mut out {
+        if let Note::Bullet(s) | Note::Text(s) = n {
+            *s = plain(s);
+        }
+    }
+    out
+}
+
+/// Without `**`, backticks and link addresses ("[text](address)" is "text").
+fn plain(s: &str) -> String {
+    let mut s = s.replace("**", "").replace('`', "");
+    while let Some(mid) = s.find("](") {
+        let (Some(start), Some(len)) = (s[..mid].rfind('['), s[mid..].find(')')) else { break };
+        s = format!("{}{}{}", &s[..start], &s[start + 1..mid], &s[mid + len + 1..]);
+    }
+    s
+}
+
 /// Reads GitHub's "latest release" answer. `None` for drafts, pre-releases or anything unreadable.
 pub fn parse_latest(json: &str) -> Option<Release> {
     let r: GhRelease = serde_json::from_str(json).ok()?;
@@ -92,6 +162,12 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
         (Some(l), Some(c)) => l > c,
         _ => false,
     }
+}
+
+/// Whether `current` was installed over an older version, given the one last opened (empty when an
+/// older version didn't write it down).
+pub fn just_updated(seen: &str, current: &str) -> bool {
+    seen.is_empty() || is_newer(current, seen)
 }
 
 /// Whether a downloaded file is the installer ("procwatch-0.2.1-setup.exe") of a version newer than
@@ -143,6 +219,23 @@ mod tests {
         assert!(is_waiting("procwatch-0.2.10-setup.exe", "0.2.9"));
         assert!(!is_waiting("procwatch-0.2.1-setup.exe", "0.2.1"));
         assert!(!is_waiting("procwatch-0.2.0-setup.exe", "0.2.1"));
+    }
+
+    // Read from the real file: catches a change to the changelog's layout leaving What's new empty,
+    // showing unreleased changes, or cutting bullets off where their line wraps.
+    #[test]
+    fn whats_new_reads_the_changelog() {
+        let all = notes(released(include_str!("../../../CHANGELOG.md")));
+        assert!(matches!(&all[0], Note::Version(v) if v.starts_with(|c: char| c.is_ascii_digit())), "{:?}", all[0]);
+        assert_eq!(
+            all.last(),
+            Some(&Note::Bullet("Installer: no administrator rights needed, updates in place, clean uninstall.".into()))
+        );
+        let wrapped = "card edges are clearer, and GitHub Light's cards stand out from the page.";
+        assert!(all
+            .iter()
+            .any(|n| matches!(n, Note::Bullet(b) if b.starts_with("Themes are") && b.ends_with(wrapped))));
+        assert!(all.iter().any(|n| matches!(n, Note::Bullet(b) | Note::Text(b) if b.contains("open an issue with"))));
     }
 
     // `sha256sum` writes two spaces (text mode) or " *" (binary mode) before the name; a file whose

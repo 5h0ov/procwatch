@@ -58,6 +58,9 @@ closes, updates and opens again. Your settings are kept. Nothing downloads or in
 click. Close procwatch without restarting to update and the download is kept for next time, unless a
 newer version is out by then.
 
+After an update, **What's new** shows in the title bar once: click it to read what changed. It's also
+in **Settings → Updates**.
+
 procwatch asks GitHub for the latest version when it starts and every 6 hours while open.
 **Settings → Updates** turns that off or checks now.
 

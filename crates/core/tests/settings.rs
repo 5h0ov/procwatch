@@ -1,4 +1,5 @@
 use procwatch_core::settings::{load, save, Column, Settings, Theme};
+use procwatch_core::update::just_updated;
 use std::fs;
 
 /// A settings path in its own temporary folder, deleted when the test ends (each run used to leave
@@ -76,6 +77,19 @@ fn invalid_refresh_is_clamped() {
     let p = tmp("clamp");
     fs::write(&p, "refresh_ms = 0\n").unwrap();
     assert_eq!(load(&p).refresh_ms, 500);
+}
+
+// "What's new" shows once after an update; catches it greeting every new install, or never showing
+// for people updating from a version that didn't save which one was last opened.
+#[test]
+fn only_an_update_offers_whats_new() {
+    let now = env!("CARGO_PKG_VERSION");
+    let p = tmp("seen");
+    assert!(!just_updated(&load(&p).seen_version, now), "new install");
+    fs::write(&p, "refresh_ms = 1000\n").unwrap();
+    assert!(just_updated(&load(&p).seen_version, now), "file from an older version");
+    save(&p, &Settings { seen_version: now.into(), ..Default::default() }).unwrap();
+    assert!(!just_updated(&load(&p).seen_version, now), "already opened");
 }
 
 // Saving writes a temp file then renames it (so a crash can't leave half a file); catches the

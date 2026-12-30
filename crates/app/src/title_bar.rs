@@ -63,7 +63,8 @@ pub fn show(ui: &mut Ui, p: Palette) -> bool {
 }
 
 /// The update button ending at `right`, while a newer version is waiting: "● Update available",
-/// "Downloading… 42%", "● Restart to update", "Update failed · retry". Drawn like the caption buttons
+/// "Downloading… 42%", "● Restart to update", "Update failed · retry"; or "● What's new in 0.2.1" on
+/// the first start after an update. Drawn like the caption buttons
 /// beside it (full height, flat hover), with only the dot and the download's progress line in the
 /// accent colour. A click takes the next step; right-click offers What's new and Update settings.
 /// True when Update settings was chosen (open Settings).

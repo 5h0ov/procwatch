@@ -84,9 +84,15 @@ pub struct Launch {
 }
 
 impl App {
-    pub fn new(window: procwatch_window::Setup, settings: Settings, settings_path: PathBuf, launch: Launch) -> Self {
+    pub fn new(
+        window: procwatch_window::Setup,
+        mut settings: Settings,
+        settings_path: PathBuf,
+        launch: Launch,
+    ) -> Self {
         let Launch { started, measure, debug_frames, open, minimized } = launch;
         theme::install_fonts(&window.ctx);
+        crate::updater::opened(&mut settings.seen_version);
         let data_dir = settings_path.parent().unwrap_or(std::path::Path::new(".")).to_path_buf();
         let interval_ms = Arc::new(AtomicU64::new(settings.refresh_ms));
         let books = Arc::new(Mutex::new(Books::load(&data_dir.join("history"), settings.history_days)));
@@ -309,6 +315,7 @@ impl procwatch_window::App for App {
             }
         });
         crate::updater::tick(ui.ctx(), self.settings.check_updates);
+        crate::updater::show_notes(ui.ctx(), p);
         // The dialog's "Don't ask again" changes the setting; save it right away.
         self.actions.ask_end = self.settings.confirm_end_task;
         self.actions.show(ui.ctx(), p);

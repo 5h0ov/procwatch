@@ -5,7 +5,9 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Added
+- What's new opens inside procwatch instead of your browser, and is always there in Settings →
+  Updates. After an update, the title bar offers it once.
 
 ## 0.2.1 (2026-12-30)
 

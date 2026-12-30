@@ -72,12 +72,7 @@ impl<'a> Rich<'a> {
 
     /// One point, with a dot, wrapping under its own text.
     pub fn bullet(self, t: &str) -> Self {
-        let p = self.p;
-        self.ui.horizontal_top(|ui| {
-            let (dot, _) = ui.allocate_exact_size(egui::vec2(12.0, 16.0), egui::Sense::hover());
-            ui.painter().circle_filled(egui::pos2(dot.left() + 4.0, dot.center().y), 2.0, p.muted);
-            ui.add(egui::Label::new(egui::RichText::new(t).color(p.text)).wrap());
-        });
+        super::text::bullet(self.ui, t, self.p);
         self
     }
 
