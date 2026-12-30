@@ -8,6 +8,7 @@ What changed in each release. Downloads are on the
 ### Added
 - What's new opens inside procwatch instead of your browser, and is always there in Settings →
   Updates. After an update, the title bar offers it once.
+- An "Uninstall procwatch" shortcut in the install folder.
 
 ### Changed
 - Transparency goes up to 100% (it stopped at 90%), so every background can be more see-through.

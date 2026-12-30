@@ -136,6 +136,8 @@ end;
 ; Straight in the Start menu's list (one app, one shortcut: no folder around it).
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\procwatch.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\procwatch.exe"; Tasks: desktopicon
+; In the install folder, for whoever looks there: unins000.exe says little.
+Name: "{app}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 
 [Run]
 ; The ticked options, applied by procwatch itself (same code as its Settings page).

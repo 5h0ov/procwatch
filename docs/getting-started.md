@@ -69,9 +69,10 @@ portable zip, **Update available** opens the download page: close procwatch and 
 
 ## Uninstalling
 
-Uninstall from Windows' **Settings → Apps → Installed apps**. It removes the program files, the
-Start menu and desktop shortcuts, `pw` from your PATH, starting at sign-in, and the Task Manager
-redirect if it points at this copy (that step asks for administrator permission).
+Uninstall from Windows' **Settings → Apps → Installed apps**, or open **Uninstall procwatch** in the
+install folder (`%LOCALAPPDATA%\Programs\procwatch`, unless you chose another). It removes the
+program files, the Start menu and desktop shortcuts, `pw` from your PATH, starting at sign-in, and
+the Task Manager redirect if it points at this copy (that step asks for administrator permission).
 
 It then asks whether to delete your settings, app history and recordings too (the
 `%APPDATA%\procwatch` folder). They stay unless you say yes, and a silent uninstall keeps them.
