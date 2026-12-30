@@ -290,7 +290,8 @@ pub fn load(path: &Path) -> Settings {
         Err(e) => {
             eprintln!("procwatch: settings file unreadable ({e}); using defaults");
             let _ = std::fs::rename(path, path.with_extension("toml.bak"));
-            Settings::default()
+            // How long to keep history is unknown now, and days past the limit are deleted: keep all.
+            Settings { history_days: 0, ..Settings::default() }
         }
     }
 }

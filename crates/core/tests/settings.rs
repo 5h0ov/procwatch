@@ -55,7 +55,8 @@ fn missing_file_gives_defaults() {
 fn corrupt_file_gives_defaults_and_backup() {
     let p = tmp("corrupt");
     fs::write(&p, "this is = = not toml [[[").unwrap();
-    assert_eq!(load(&p), Settings::default());
+    // All history is kept: back on the 30-day default, the next start deleted every older day.
+    assert_eq!(load(&p), Settings { history_days: 0, ..Default::default() });
     let bak = p.with_extension("toml.bak");
     assert_eq!(fs::read_to_string(bak).unwrap(), "this is = = not toml [[[");
 }

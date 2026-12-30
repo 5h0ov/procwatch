@@ -126,6 +126,8 @@ impl App {
         self.settings.window_pos = old.window_pos;
         self.settings.window_maximized = old.window_maximized;
         self.settings.fan_tops = old.fan_tops;
+        // History is promised to stay, and a shorter limit would delete the days past it.
+        self.settings.history_days = old.history_days;
         // Settings that live outside the file follow: stop starting at sign-in if it did.
         if old.start_with_os {
             let _ = procwatch_platform::set_autostart(false, false);

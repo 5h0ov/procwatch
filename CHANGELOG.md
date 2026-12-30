@@ -14,6 +14,10 @@ What changed in each release. Downloads are on the
 - Transparency goes up to 100% (it stopped at 90%), so every background can be more see-through.
 - Frosted glass has a softer grain, and none behind cards, so text on them is easier to read.
 
+### Fixed
+- App history older than 30 days could be deleted after Reset all settings, or when the settings file
+  was damaged. Both keep it now.
+
 ## 0.2.1 (2026-12-30)
 
 ### Added
