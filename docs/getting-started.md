@@ -55,7 +55,8 @@ Next:
 When a new version is out, **Update available** shows in the title bar. Click it to download (the
 file is checked against the release's checksums), then click **Restart to update**: procwatch
 closes, updates and opens again. Your settings are kept. Nothing downloads or installs until you
-click.
+click. Close procwatch without restarting to update and the download is kept for next time, unless a
+newer version is out by then.
 
 procwatch asks GitHub for the latest version when it starts and every 6 hours while open.
 **Settings → Updates** turns that off or checks now.

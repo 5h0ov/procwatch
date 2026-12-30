@@ -94,6 +94,12 @@ pub fn is_newer(latest: &str, current: &str) -> bool {
     }
 }
 
+/// Whether a downloaded file is the installer ("procwatch-0.2.1-setup.exe") of a version newer than
+/// `current`, so still waiting to be run.
+pub fn is_waiting(file: &str, current: &str) -> bool {
+    file.strip_prefix("procwatch-").and_then(|f| f.strip_suffix("-setup.exe")).is_some_and(|v| is_newer(v, current))
+}
+
 /// The SHA-256 listed for `file` in a `sha256sum` output ("<hex>  <name>", or "<hex> *<name>" in
 /// binary mode), as bytes.
 pub fn checksum_for(sums: &str, file: &str) -> Option<[u8; 32]> {
@@ -128,6 +134,15 @@ mod tests {
         // A pre-release or a malformed tag is never offered.
         assert!(!is_newer("0.2.0-rc1", "0.1.4"));
         assert!(!is_newer("", "0.1.4"));
+    }
+
+    // Wrong one way, a finished download is thrown away at the next start; wrong the other, the
+    // installer that just ran stays in Temp forever.
+    #[test]
+    fn only_a_newer_installer_is_waiting() {
+        assert!(is_waiting("procwatch-0.2.10-setup.exe", "0.2.9"));
+        assert!(!is_waiting("procwatch-0.2.1-setup.exe", "0.2.1"));
+        assert!(!is_waiting("procwatch-0.2.0-setup.exe", "0.2.1"));
     }
 
     // `sha256sum` writes two spaces (text mode) or " *" (binary mode) before the name; a file whose

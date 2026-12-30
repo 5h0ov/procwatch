@@ -77,16 +77,24 @@ fn current() -> String {
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     let mut g = STATE.lock().unwrap();
     let s = g.get_or_insert_with(|| {
-        // A new start: any installer downloaded before has run (or been given up on). Don't leave
-        // it in Temp.
-        let _ = std::fs::remove_dir_all(download_dir());
+        // An installer downloaded earlier but not run yet stays for the first check to offer again;
+        // one that has run (or is older than this copy) goes.
+        if !downloads().iter().any(|n| update::is_waiting(n, &current())) {
+            let _ = std::fs::remove_dir_all(download_dir());
+        }
         State { phase: Phase::Idle, started: Instant::now(), last_check: None }
     });
     f(s)
 }
 
-fn download_dir() -> std::path::PathBuf {
+pub fn download_dir() -> std::path::PathBuf {
     std::env::temp_dir().join("procwatch-update")
+}
+
+/// Names of the files downloaded for an update.
+fn downloads() -> Vec<String> {
+    let files = std::fs::read_dir(download_dir()).into_iter().flatten().flatten();
+    files.map(|f| f.file_name().to_string_lossy().into_owned()).collect()
 }
 
 /// How long "Updating…" waits for the installer to close procwatch before saying it didn't.
@@ -137,7 +145,11 @@ fn check(ctx: &egui::Context) {
             Ok(body) => match update::parse_latest(&String::from_utf8_lossy(&body)) {
                 // Already downloaded (or failed) for this very version: keep that, don't start over.
                 Some(rel) if known.release().is_some_and(|k| k.version == rel.version) => known,
-                Some(rel) if update::is_newer(&rel.version, &current()) => Phase::Available(rel),
+                // Downloaded before procwatch was last closed: straight to "Restart to update".
+                Some(rel) if update::is_newer(&rel.version, &current()) => match downloaded(&rel) {
+                    Some(path) => Phase::Ready(rel, path),
+                    None => Phase::Available(rel),
+                },
                 Some(_) => Phase::UpToDate,
                 None => Phase::Failed("The release information couldn't be read.".into()),
             },
@@ -246,21 +258,44 @@ pub fn whats_new() {
     }
 }
 
-/// The installer, checked against SHA256SUMS.txt, saved in a temporary folder.
-fn download(rel: &Release, got: &AtomicU64) -> Result<std::path::PathBuf, String> {
+/// The installer for `rel` if an earlier download of it is still there and whole: checked against
+/// the release's checksums again, since anything could have changed the file since.
+fn downloaded(rel: &Release) -> Option<std::path::PathBuf> {
+    if portable() {
+        return None;
+    }
+    let name = &rel.installer.as_ref()?.name;
+    if !downloads().contains(name) {
+        // Only an older version's installer, if anything: this release replaces it.
+        let _ = std::fs::remove_dir_all(download_dir());
+        return None;
+    }
+    let path = download_dir().join(name);
+    let data = std::fs::read(&path).ok()?;
+    let want = wanted_checksum(rel).ok()?;
+    (procwatch_platform::update::sha256(&data) == Some(want)).then_some(path)
+}
+
+/// The checksum the release lists for its installer.
+fn wanted_checksum(rel: &Release) -> Result<[u8; 32], String> {
     let (Some(inst), Some(sums)) = (&rel.installer, &rel.checksums) else {
         return Err("This release has no installer. Download it from its page (What's new).".into());
     };
-    let get =
-        |url: &str, max: u64, n: &AtomicU64| procwatch_platform::update::get(url, max, n).map_err(|e| e.to_string());
-    let sums = String::from_utf8_lossy(&get(&sums.url, MAX_INFO, &AtomicU64::new(0))?).into_owned();
-    let want =
-        update::checksum_for(&sums, &inst.name).ok_or("The installer isn't listed in the release's checksums.")?;
-    let data = get(&inst.url, MAX_INSTALLER, got)?;
+    let sums = procwatch_platform::update::get(&sums.url, MAX_INFO, &AtomicU64::new(0)).map_err(|e| e.to_string())?;
+    update::checksum_for(&String::from_utf8_lossy(&sums), &inst.name)
+        .ok_or_else(|| "The installer isn't listed in the release's checksums.".into())
+}
+
+/// The installer, checked against SHA256SUMS.txt, saved in a temporary folder.
+fn download(rel: &Release, got: &AtomicU64) -> Result<std::path::PathBuf, String> {
+    let want = wanted_checksum(rel)?;
+    let inst = rel.installer.as_ref().ok_or("This release has no installer.")?;
+    let data = procwatch_platform::update::get(&inst.url, MAX_INSTALLER, got).map_err(|e| e.to_string())?;
     if procwatch_platform::update::sha256(&data) != Some(want) {
         return Err("The download didn't match its checksum, so it wasn't run. Try again later.".into());
     }
     let dir = download_dir();
+    let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::create_dir_all(&dir);
     let path = dir.join(&inst.name);
     std::fs::write(&path, &data).map_err(|e| format!("Couldn't save the installer: {e}"))?;

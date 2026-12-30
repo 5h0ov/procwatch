@@ -19,6 +19,10 @@ What changed in each release. Downloads are on the
 - Themes are easier to read: secondary text stands out more, also on the row under the pointer,
   card edges are clearer, and GitHub Light's cards stand out from the page.
 
+### Fixed
+- An update you downloaded but didn't install is still there the next time procwatch starts, instead
+  of downloading again. If a newer version is out by then, that one is offered instead.
+
 ## 0.2.0 (2026-12-29)
 
 ### Added
