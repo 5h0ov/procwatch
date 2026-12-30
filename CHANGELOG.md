@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.2.1 (2026-12-30)
+
 ### Added
 - A new background, Frosted glass (Settings → Appearance): milky glass with a fine grain.
 - Uninstalling asks whether to delete your settings, app history and recordings too.
