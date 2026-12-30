@@ -42,15 +42,18 @@ jobs:
         run: cargo build --release --locked -p procwatch -p procwatch-cli
 
       # This machine has the runtime installed, so running the exes wouldn't notice it's needed.
+      # Needed DLLs are listed in an exe as names ending in a zero byte; without looking for that,
+      # the changelog inside procwatch.exe, which mentions VCRUNTIME140.dll, matches too.
       - name: exes need no Visual C++ runtime
-        shell: bash
+        shell: python
         run: |
-          for exe in procwatch pw; do
-            test -f "target/release/$exe.exe"
-            if grep -a -i -q -E "vcruntime[0-9_]*\.dll|msvcp[0-9_]*\.dll|api-ms-win-crt-" "target/release/$exe.exe"; then
-              echo "$exe.exe needs the Visual C++ runtime, which a clean Windows doesn't have"; exit 1
-            fi
-          done
+          import re, sys
+          runtime = re.compile(rb"(?:vcruntime|msvcp|api-ms-win-crt-)[a-z0-9_-]*\.dll\0", re.I)
+          for exe in ("procwatch", "pw"):
+              with open(f"target/release/{exe}.exe", "rb") as f:
+                  found = runtime.search(f.read())
+              if found:
+                  sys.exit(f"{exe}.exe needs {found[0][:-1].decode()}, which a clean Windows doesn't have")
 
       # Signed before packaging, so the installer and the zip both carry signed exes. Only files
       # this workflow built are submitted; SignPath checks they came from this repository's CI.
