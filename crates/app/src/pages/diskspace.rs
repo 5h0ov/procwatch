@@ -390,7 +390,8 @@ fn treemap(ui: &Ui, rect: Rect, items: &[Item], total: u64, p: Palette) -> Optio
     let sizes: Vec<f64> = shown.iter().map(|i| i.bytes as f64 / sum * area).collect();
     let mut rects = Vec::new();
     squarify(&sizes, rect, &mut rects);
-    let pointer = ui.input(|i| i.pointer.hover_pos());
+    // Not under a dialog or menu: clicking in one would open the folder behind it.
+    let pointer = ui.input(|i| i.pointer.hover_pos()).filter(|_| ui.rect_contains_pointer(rect));
     let clicked = ui.input(|i| i.pointer.primary_clicked());
     let mut out = None;
     for (r, it) in rects.iter().zip(&shown) {
@@ -413,7 +414,7 @@ fn treemap(ui: &Ui, rect: Rect, items: &[Item], total: u64, p: Palette) -> Optio
                 p.muted,
             );
         }
-        if hover && clicked && rect.contains(pointer.unwrap_or(Pos2::ZERO)) && it.folder && !it.summary {
+        if hover && clicked && it.folder && !it.summary {
             out = Some(it.name.clone());
         }
     }

@@ -41,7 +41,6 @@ pub fn scroll<R>(ui: &mut Ui, id_salt: &str, max_height: f32, p: Palette, add: i
     ui.add_space((EDGE - ui.spacing().item_spacing.y).max(0.0));
     let at = out.state.clamped_offset().y;
     let end = (out.content_size.y - rect.height()).max(0.0);
-    let pointer = ui.ctx().pointer_hover_pos();
     // The thumb sits at the right edge; keep the arrows clear of it.
     let x = rect.center().x - ui.spacing().scroll.allocated_width() / 2.0;
     let dt = ui.input(|i| i.stable_dt).min(0.1);
@@ -55,7 +54,7 @@ pub fn scroll<R>(ui: &mut Ui, id_salt: &str, max_height: f32, p: Palette, add: i
         } else {
             Rect::from_min_size(pos2(rect.min.x, rect.max.y), Vec2::new(rect.width(), EDGE))
         };
-        let hot = pointer.is_some_and(|q| zone.contains(q));
+        let hot = ui.rect_contains_pointer(zone);
         chevron(ui, pos2(x, zone.center().y), up, if hot { p.text } else { p.muted });
         if hot {
             let step = SPEED * dt;

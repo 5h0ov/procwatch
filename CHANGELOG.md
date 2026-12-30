@@ -22,6 +22,8 @@ _Nothing yet: changes since the last release are listed here until the next one.
 - App history older than 30 days could be deleted after Reset all settings, or when the settings file
   was damaged. Both keep it now.
 - The arrows for scrolling the sidebar and other long lists no longer cover the names in them.
+- Charts, the folder map in Disk space and scroll arrows no longer react to the pointer through a
+  dialog or menu in front of them.
 - On PCs where the CPU's own temperature can't be read, the Overview card showed another sensor's
   reading as "CPU temperature". It now says System temperature, and never shows a fan speed as one.
 

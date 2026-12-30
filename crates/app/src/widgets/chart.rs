@@ -183,7 +183,8 @@ fn grid(ui: &Ui, rect: Rect, max: f32, slots: usize, p: Palette, o: Opts) {
 #[allow(clippy::too_many_arguments)]
 pub fn hover(ui: &Ui, rect: Rect, vals: &[Option<f32>], max: f32, color: Color32, slots: usize, p: Palette, o: Opts) {
     let Some(pos) = ui.ctx().pointer_hover_pos() else { return };
-    if !rect.contains(pos) || !ui.is_rect_visible(rect) {
+    // Not under a dialog or menu that covers the chart.
+    if !ui.rect_contains_pointer(rect) {
         return;
     }
     let shown = &vals[vals.len().saturating_sub(slots)..];
@@ -275,5 +276,44 @@ pub mod fmt {
     }
     pub fn rpm(v: f32) -> String {
         format!("{} RPM", format::thousands(v.max(0.0).round() as u64))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Charts read the pointer's position directly, so their value popped up over dialogs that
+    // covered them. Also catches the opposite: a check so strict the value never shows.
+    #[test]
+    fn hover_value_stays_under_dialogs() {
+        let popup = |dialog: bool| {
+            let ctx = egui::Context::default();
+            let p = crate::theme::default_palette(true, [255, 200, 0]);
+            let screen = Rect::from_min_size(Pos2::ZERO, egui::vec2(800.0, 600.0));
+            let mut shown = false;
+            // egui knows what covers what from the frame before.
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(screen),
+                    events: vec![egui::Event::PointerMoved(screen.center())],
+                    ..Default::default()
+                };
+                let mut out = ctx.run_ui(input, |ui| {
+                    let vals = [Some(1.0); 60];
+                    hover(ui, screen.shrink(50.0), &vals, 2.0, Color32::WHITE, 60, p, Opts::new(|_| "value".into()));
+                    if dialog {
+                        egui::Modal::new(egui::Id::unique("dialog")).show(ui.ctx(), |ui| ui.label("dialog"));
+                    }
+                });
+                // Nothing draws the frame here, and egui panics if its textures are dropped unused.
+                out.textures_delta.clear();
+                shown =
+                    out.shapes.drain(..).any(|s| matches!(s.shape, egui::Shape::Text(t) if t.galley.text() == "value"));
+            }
+            shown
+        };
+        assert!(popup(false), "nothing covers the chart");
+        assert!(!popup(true), "a dialog covers it");
     }
 }
