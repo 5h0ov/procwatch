@@ -54,7 +54,7 @@ impl RecorderPage {
         text::page_header(
             ui,
             "Recorder",
-            "Saves CPU, memory, power and disk use per app, every refresh. It keeps recording while procwatch is in the tray; about 5 MB an hour.",
+            "Saves each app's CPU, memory, power and disk use every refresh, also from the tray. About 5 MB an hour.",
             p,
         );
         ui.add_space(12.0);

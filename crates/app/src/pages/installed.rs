@@ -153,7 +153,7 @@ impl InstalledPage {
                 "uninstall-confirm",
                 p,
                 &format!("Uninstall {}?", app.name),
-                "Its own uninstaller will open and take it from there.",
+                "Its own uninstaller will open.",
                 "Uninstall",
                 None,
             );

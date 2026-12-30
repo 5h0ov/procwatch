@@ -43,11 +43,7 @@ pub(super) fn refresh_and_history(ui: &mut Ui, s: &mut Settings, p: Palette) {
                 choices.push((0, "Forever".into()));
                 segmented(ui, &mut s.history_days, choices);
             });
-            hint(
-                ui,
-                "Older days are deleted (about 20 KB a day). A change takes effect the next time procwatch starts.",
-                p,
-            );
+            hint(ui, "About 20 KB a day; older days are deleted. Changes apply from the next start.", p);
         });
     });
 }

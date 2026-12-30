@@ -4,8 +4,9 @@
 //! downloads the installer and checks it against the release's checksums, then "Restart to update"
 //! runs it (it closes procwatch and starts the new version). Nothing downloads or installs until
 //! clicked. A copy unpacked from the zip opens the release page instead. Settings → Updates has the
-//! same button, the on/off switch and Check now.
+//! same step, the on/off switch and Check now.
 use crate::theme::Palette;
+use crate::widgets::dialog::button;
 use egui::{RichText, Ui};
 use procwatch_core::update::{self, Release};
 use procwatch_platform::update::Install;
@@ -14,7 +15,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The first check waits this long after start, so it never competes with opening the window.
-const FIRST_CHECK: Duration = Duration::from_secs(10);
+const FIRST_CHECK: Duration = Duration::from_secs(5);
 const EVERY: Duration = Duration::from_secs(6 * 3600);
 /// Larger answers are refused (the release info is a few KB; the installer a few MB).
 const MAX_INFO: u64 = 1 << 20;
@@ -98,25 +99,28 @@ pub fn tick(ctx: &egui::Context, enabled: bool) {
     with(|s| {
         if let Phase::Installing(r, at) = &s.phase {
             if at.elapsed() >= INSTALL_TIMEOUT {
-                let msg = "The installer finished without restarting this copy of procwatch (it may have been cancelled, or installed to a different folder).";
+                let msg = "The installer didn't restart this copy: it was cancelled, or installed to another folder.";
                 s.phase = Phase::UpdateFailed(r.clone(), msg.into());
             } else {
                 ctx.request_repaint_after(Duration::from_secs(5));
             }
         }
     });
-    let due = with(|s| {
-        let due = match s.last_check {
-            None => s.started.elapsed() >= FIRST_CHECK,
-            Some(t) => t.elapsed() >= EVERY,
+    if !enabled {
+        return;
+    }
+    let (busy, left) = with(|s| {
+        let left = match s.last_check {
+            None => FIRST_CHECK.saturating_sub(s.started.elapsed()),
+            Some(t) => EVERY.saturating_sub(t.elapsed()),
         };
-        enabled && !s.phase.busy() && due
+        (s.phase.busy(), left)
     });
-    if due {
-        check(ctx);
-    } else if enabled {
+    if !left.is_zero() {
         // Wake for the next check even when nothing else repaints.
-        ctx.request_repaint_after(FIRST_CHECK);
+        ctx.request_repaint_after(left);
+    } else if !busy {
+        check(ctx);
     }
 }
 
@@ -152,7 +156,7 @@ fn advance(ctx: &egui::Context) {
     let phase = with(|s| s.phase.clone());
     match phase {
         Phase::Available(rel) | Phase::UpdateFailed(rel, _) => {
-            if procwatch_platform::update::install() == Install::Portable {
+            if portable() {
                 let _ = procwatch_platform::process_control().open_url(&rel.page);
                 return;
             }
@@ -181,6 +185,11 @@ fn advance(ctx: &egui::Context) {
     }
 }
 
+/// A copy unpacked from the zip, which can't run the installer over itself.
+fn portable() -> bool {
+    procwatch_platform::update::install() == Install::Portable
+}
+
 /// What the title bar shows for updates: its text, tooltip, the progress (0–1) while downloading,
 /// and whether a click does something.
 pub struct Pill {
@@ -192,17 +201,16 @@ pub struct Pill {
 
 pub fn pill() -> Option<Pill> {
     let phase = with(|s| s.phase.clone());
-    let portable = || procwatch_platform::update::install() == Install::Portable;
     let (text, tip, progress, clickable) = match &phase {
         Phase::Available(r) if portable() => (
             "Update available".into(),
-            format!("procwatch {} is available. Click to open its download page.", r.version),
+            format!("procwatch {} is out. Click for its download page.", r.version),
             None,
             true,
         ),
         Phase::Available(r) => (
             "Update available".into(),
-            format!("procwatch {} is available (you have {}). Click to download it.", r.version, current()),
+            format!("procwatch {} is out (you have {}). Click to download.", r.version, current()),
             None,
             true,
         ),
@@ -213,10 +221,7 @@ pub fn pill() -> Option<Pill> {
         }
         Phase::Ready(r, _) => (
             "Restart to update".into(),
-            format!(
-                "procwatch {} is downloaded and checked. Click to install it: procwatch closes and opens again.",
-                r.version
-            ),
+            format!("procwatch {} is downloaded and checked. Click to install and reopen.", r.version),
             None,
             true,
         ),
@@ -244,7 +249,7 @@ pub fn whats_new() {
 /// The installer, checked against SHA256SUMS.txt, saved in a temporary folder.
 fn download(rel: &Release, got: &AtomicU64) -> Result<std::path::PathBuf, String> {
     let (Some(inst), Some(sums)) = (&rel.installer, &rel.checksums) else {
-        return Err("This release has no installer to update with; download it from the release page.".into());
+        return Err("This release has no installer. Download it from its page (What's new).".into());
     };
     let get =
         |url: &str, max: u64, n: &AtomicU64| procwatch_platform::update::get(url, max, n).map_err(|e| e.to_string());
@@ -253,7 +258,7 @@ fn download(rel: &Release, got: &AtomicU64) -> Result<std::path::PathBuf, String
         update::checksum_for(&sums, &inst.name).ok_or("The installer isn't listed in the release's checksums.")?;
     let data = get(&inst.url, MAX_INSTALLER, got)?;
     if procwatch_platform::update::sha256(&data) != Some(want) {
-        return Err("The downloaded installer didn't match its checksum, so it wasn't run. Try again later.".into());
+        return Err("The download didn't match its checksum, so it wasn't run. Try again later.".into());
     }
     let dir = download_dir();
     let _ = std::fs::create_dir_all(&dir);
@@ -277,51 +282,61 @@ pub fn reveal() {
     REVEAL.store(true, Ordering::Relaxed);
 }
 
-/// Settings → System → Updates: the switch, Check now, and (when one is out) the new version with
-/// Update and What's new, the download's progress, or why it failed.
-pub fn settings_row(ui: &mut Ui, on: &mut bool, p: Palette) {
+/// Settings → Updates → Version: this version and whether it's the latest or, when a newer one is
+/// out, which, with the next step (the same as the title bar's button) and What's new.
+pub fn settings_version(ui: &mut Ui, p: Palette) {
     if REVEAL.swap(false, Ordering::Relaxed) {
         ui.scroll_to_cursor(Some(egui::Align::Center));
     }
     let phase = with(|s| s.phase.clone());
-    let current = current();
-    // The same step as the title bar's button, with the explanation written out.
-    if let Some(pill) = pill() {
-        ui.label(RichText::new(&pill.tip).color(p.text));
-        ui.horizontal(|ui| {
-            let b = egui::Button::new(&pill.text);
-            if crate::widgets::access::add_enabled(ui, pill.clickable, b, &pill.text).clicked() {
+    let have = current();
+    let status = match &phase {
+        Phase::Idle | Phase::Failed(_) => have,
+        Phase::Checking => format!("{have} · checking…"),
+        Phase::UpToDate => format!("{have} · up to date"),
+        Phase::Available(r) | Phase::UpdateFailed(r, _) => format!("{} is available (you have {have})", r.version),
+        Phase::Downloading(r, _) => format!("Downloading {} (you have {have})", r.version),
+        Phase::Ready(r, _) => format!("{} is ready to install (you have {have})", r.version),
+        Phase::Installing(r, _) => format!("Installing {}…", r.version),
+    };
+    ui.label(RichText::new(status).color(p.text));
+    if let Phase::Failed(e) | Phase::UpdateFailed(_, e) = &phase {
+        ui.label(RichText::new(e).size(12.0).color(ui.visuals().warn_fg_color));
+    }
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        let action = match &phase {
+            Phase::Available(_) if portable() => Some("Open download page"),
+            Phase::Available(_) => Some("Download"),
+            Phase::Ready(..) => Some("Restart to update"),
+            Phase::UpdateFailed(..) => Some("Try again"),
+            _ => None,
+        };
+        if let Some(text) = action {
+            if button(ui, text, Some(p.accent), p).clicked() {
                 advance(ui.ctx());
             }
-            if let Some(f) = pill.progress {
-                ui.add(egui::ProgressBar::new(f).desired_width(160.0));
-                ui.ctx().request_repaint_after(Duration::from_millis(100));
+        } else if let Some(f) = pill().and_then(|pill| pill.progress) {
+            ui.add(egui::ProgressBar::new(f).desired_width(200.0).show_percentage());
+            ui.ctx().request_repaint_after(Duration::from_millis(100));
+        } else if !matches!(phase, Phase::Installing(..)) {
+            let checking = phase.busy();
+            if ui.add_enabled_ui(!checking, |ui| button(ui, "Check now", None, p)).inner.clicked() {
+                check(ui.ctx());
             }
-            if crate::widgets::access::button(ui, "What's new").clicked() {
-                whats_new();
-            }
-        });
-    }
-    crate::widgets::access::checkbox(ui, on, "Check for updates automatically");
-    ui.horizontal(|ui| {
-        if crate::widgets::access::add_enabled(ui, !phase.busy(), egui::Button::new("Check now"), "Check now").clicked()
-        {
-            check(ui.ctx());
         }
-        let status = match &phase {
-            Phase::Checking => "Checking…".into(),
-            Phase::UpToDate => format!("procwatch {current} is the latest version."),
-            Phase::Failed(e) => e.clone(),
-            _ => String::new(),
-        };
-        if !status.is_empty() {
-            let color = if matches!(phase, Phase::Failed(_)) { ui.visuals().warn_fg_color } else { p.muted };
-            ui.label(RichText::new(status).size(12.0).color(color));
+        if phase.release().is_some() && button(ui, "What's new", None, p).clicked() {
+            whats_new();
         }
     });
+}
+
+/// Settings → Updates → Automatic: the on/off switch and what a check does.
+pub fn settings_automatic(ui: &mut Ui, on: &mut bool, p: Palette) {
+    crate::widgets::access::checkbox(ui, on, "Check for updates");
     crate::widgets::text::hint(
         ui,
-        "Asks GitHub, where procwatch is published, for the latest version when procwatch starts and every 6 hours; nothing else is sent. Nothing downloads or installs until you click.",
+        "Asks GitHub at start and every 6 hours; nothing else is sent. You choose when to download and install.",
         p,
     );
 }

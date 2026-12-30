@@ -121,7 +121,7 @@ fn start_as_desktop_user(exe: &Path) -> Result<(), ActionError> {
     };
     let source = desktop_user_token().ok_or_else(|| {
         ActionError::Other(
-            "Explorer didn't come back, and procwatch couldn't start it without administrator rights. Start explorer.exe from Run (Win+R).".into(),
+            "Explorer didn't come back, and starting it needs administrator rights. Start explorer.exe from Run (Win+R).".into(),
         )
     })?;
     let mut primary = HANDLE::default();

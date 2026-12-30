@@ -128,11 +128,7 @@ fn now(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
         line(ui, "    of which idle", wh(ledger.idle_wh), false, p);
         if snap.hardware.gpus.iter().any(|g| g.kind == GpuKind::Discrete && !g.powered_off && g.power_w.is_none()) {
             ui.add_space(6.0);
-            ui.label(
-                RichText::new("A dash means this GPU's driver doesn't report power to other apps.")
-                    .size(12.0)
-                    .color(p.muted),
-            );
+            ui.label(RichText::new("–: this GPU's driver doesn't report power.").size(12.0).color(p.muted));
         }
     });
 }
@@ -176,7 +172,7 @@ fn apps(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
     let mut list: Vec<(&str, f64)> =
         ledger.by_app.iter().filter(|(n, _)| crate::app::debug::shown(n)).map(|(n, &e)| (n.as_str(), e)).collect();
     if list.is_empty() {
-        ui.label(RichText::new("Collecting. Energy per app appears after a few seconds.").color(p.muted));
+        ui.label(RichText::new("Energy per app appears after a few seconds.").color(p.muted));
         return;
     }
     let cols = [

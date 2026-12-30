@@ -95,7 +95,7 @@ impl BenchmarkPage {
                     if let Some(v) = vol {
                         if v.free < DISK_BYTES + (2 << 30) {
                             return Err(format!(
-                                "{} has only {} free; the test needs 3 GB to run safely. Choose a folder on another drive.",
+                                "{} has only {} free; the test needs 3 GB. Choose a folder on another drive.",
                                 v.root.display(),
                                 format::gigabytes(v.free)
                             ));
@@ -228,7 +228,11 @@ impl BenchmarkPage {
             }
         });
         if !self.running() && matches!(self.tab, Kind::Cpu | Kind::Overall) && busy > BUSY_PERCENT {
-            text::hint(ui, format!("Your PC is busy ({busy:.0}% CPU). Close other apps for steady results; scores will be lower and vary."), p);
+            text::hint(
+                ui,
+                format!("Your PC is busy ({busy:.0}% CPU). Scores will be lower and vary: close other apps first."),
+                p,
+            );
         }
         if let Some(e) = error {
             ui.label(RichText::new(e).color(p.text));
@@ -335,12 +339,12 @@ fn speed(bps: f64) -> String {
 
 fn describe(k: Kind) -> String {
     match k {
-        Kind::Cpu => "Single-core and multi-core scores from a fixed 5-second mixed workload.".into(),
-        Kind::Disk => "Writes then reads a 1 GB file in the chosen folder, past the system cache, and deletes it.".into(),
+        Kind::Cpu => "Single- and multi-core scores from a fixed 5-second mixed workload.".into(),
+        Kind::Disk => "Writes, reads and deletes a 1 GB file in the chosen folder, past the system cache.".into(),
         Kind::Internet => format!(
-            "Downloads 25 MB and uploads 10 MB with {}'s public speed test, only when you click Run. That's the only network use here.",
+            "Run downloads 25 MB and uploads 10 MB with {}'s public speed test. Nothing else here uses the network.",
             procwatch_platform::speedtest::host().unwrap_or("a public")
         ),
-        Kind::Overall => "Combined CPU and disk score (comparable only within this version of procwatch).".into(),
+        Kind::Overall => "CPU and disk combined. Comparable only within this version of procwatch.".into(),
     }
 }

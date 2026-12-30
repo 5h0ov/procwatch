@@ -9,9 +9,9 @@ pub(super) fn power_tip(ui: &mut Ui, p: Palette) {
         .title("Power (Est.)")
         .sub("Watts each app uses right now")
         .callout("An estimate: the system doesn't measure power per app")
-        .bullet("CPU: the processor's power sensor, split by each app's share of CPU cycles")
-        .bullet("GPU: the graphics card's power, split by each app's share of GPU time, when the GPU reports it")
-        .bullet("Screen, disk, network and the rest of the PC aren't counted")
+        .bullet("CPU: the processor's power sensor, split by share of CPU cycles")
+        .bullet("GPU: the card's power, if it reports it, split by share of GPU time")
+        .bullet("Screen, disk, network and the rest aren't counted")
         .sub("Click to sort · right-click for columns");
 }
 
@@ -27,7 +27,7 @@ pub(super) fn network_tip(ui: &mut Ui, snap: &procwatch_core::model::Snapshot, p
         .bullet(&format!("Upload: {}", sum(|r| r.net_send_bps)))
         .bullet(&format!("Download: {}", sum(|r| r.net_recv_bps)))
         .heading("Counted")
-        .bullet("TCP and UDP data, from the system's own network events (administrator only)")
+        .bullet("TCP and UDP data, from the system's network events (administrator only)")
         .sub("Click to sort · right-click for columns");
 }
 

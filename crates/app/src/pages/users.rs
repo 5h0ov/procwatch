@@ -93,12 +93,9 @@ fn user(ui: &mut Ui, s: &UserSession, rows: &[&ProcessRow], t: &Totals, single: 
                 procs(ui, s, rows, shown, p);
                 if rows.len() > shown {
                     ui.label(
-                        RichText::new(format!(
-                            "and {} more (all of them are in the Overview's process list)",
-                            rows.len() - shown
-                        ))
-                        .size(12.0)
-                        .color(p.muted),
+                        RichText::new(format!("and {} more, all in Overview's process list", rows.len() - shown))
+                            .size(12.0)
+                            .color(p.muted),
                     );
                 }
             });

@@ -12,6 +12,10 @@ What changed in each release. Downloads are on the
 - Glass and Tinted glass let more of what's behind the window through.
 - Acrylic shows what's behind the window over bright pages too, where it looked almost solid grey,
   and is tinted with your theme's own colour.
+- Settings → Updates is tidier: one line says which version you have and whether a newer one is
+  out, with one button for the next step.
+- The first check for updates runs 5 seconds after start instead of 10.
+- Shorter text in Settings, dialogs, tooltips and page descriptions.
 - Themes are easier to read: secondary text stands out more, also on the row under the pointer,
   card edges are clearer, and GitHub Light's cards stand out from the page.
 

@@ -206,18 +206,18 @@ impl ActionUi {
             let (title, detail, yes) = match first {
                 ProcessAction::EndTree(..) => (
                     if many { format!("End {n} process trees?") } else { "End process tree?".into() },
-                    format!("{name} and everything they started will be closed. Unsaved work in them will be lost."),
+                    format!("{name} and everything they started will close. Unsaved work will be lost."),
                     "End tree",
                 ),
                 ProcessAction::SetPriority(..) => (
                     "Set realtime priority?".into(),
-                    format!("{name} will run ahead of everything else, including the mouse and keyboard. If it gets busy, the computer can stop responding."),
+                    format!("{name} will run ahead of everything, even the mouse and keyboard. If it gets busy, the PC can stop responding."),
                     "Set realtime",
                 ),
                 _ if critical => (
                     if many { format!("End {n} tasks, including a system process?") } else { "End a system process?".into() },
                     format!(
-                        "{name}: {} part of {}. Ending it can crash the PC or make it stop responding until you restart.",
+                        "{name}: {} part of {}. Ending it can crash or freeze the PC until you restart.",
                         if many { "one of them is" } else { "it is" },
                         procwatch_platform::caps().os_name
                     ),
@@ -225,7 +225,7 @@ impl ActionUi {
                 ),
                 _ => (
                     if many { format!("End {n} tasks?") } else { "End task?".into() },
-                    format!("{name} will be closed. Unsaved work in {} will be lost.", if many { "them" } else { "it" }),
+                    format!("{name} will close. Unsaved work will be lost."),
                     "End task",
                 ),
             };

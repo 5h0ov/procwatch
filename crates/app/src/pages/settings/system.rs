@@ -19,14 +19,18 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) {
                     let minimised = egui::Checkbox::new(&mut s.start_minimized, "Start minimised");
                     crate::widgets::access::add_enabled(ui, s.start_with_os, minimised, "Start minimised");
                     if caps.startup_apps {
-                        hint(ui, "It is listed in Startup apps as \"procwatch\".", p);
+                        hint(ui, "Also listed in Startup apps.", p);
                     }
                 });
             }
             if caps.tray {
                 row(ui, "Closing the window", p, |ui| {
                     crate::widgets::access::checkbox(ui, &mut s.close_to_tray, "Keep procwatch running in the tray");
-                    hint(ui, "It keeps collecting app history and energy. Hover its tray icon for a summary; open or exit it from there.", p);
+                    hint(
+                        ui,
+                        "App history and energy keep recording. Hover the icon for a summary; open or exit from there.",
+                        p,
+                    );
                 });
             }
         });
@@ -39,14 +43,15 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) {
 
     section(ui, "Updates", p);
     grid(ui, "updates", |ui| {
-        row(ui, "New versions", p, |ui| crate::updater::settings_row(ui, &mut s.check_updates, p))
+        row(ui, "Version", p, |ui| crate::updater::settings_version(ui, p));
+        row(ui, "Automatic", p, |ui| crate::updater::settings_automatic(ui, &mut s.check_updates, p));
     });
 
     section(ui, "Ending tasks", p);
     grid(ui, "endtask", |ui| {
         row(ui, "Confirm", p, |ui| {
             crate::widgets::access::checkbox(ui, &mut s.confirm_end_task, "Ask before ending a task");
-            hint(ui, "The system's own core processes always ask: ending one can crash the PC.", p);
+            hint(ui, "Core system processes always ask: ending one can crash the PC.", p);
         });
     });
 
@@ -60,11 +65,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) {
                     restart_as_admin_button(ui, "settings");
                 }
                 crate::widgets::access::checkbox(ui, &mut s.always_admin, "Always start as administrator");
-                hint(
-                    ui,
-                    "Without it, procwatch asks for permission only when an action needs it (like stopping a service).",
-                    p,
-                );
+                hint(ui, "Otherwise procwatch asks only when an action needs it, like stopping a service.", p);
             });
         });
     }
@@ -73,9 +74,6 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) {
 pub(super) fn about(ui: &mut Ui, p: Palette) {
     section(ui, "About", p);
     grid(ui, "about", |ui| {
-        name(ui, "Version", p);
-        ui.label(RichText::new(env!("CARGO_PKG_VERSION")).color(p.text));
-        ui.end_row();
         name(ui, "Licence", p);
         ui.label(RichText::new("MIT or Apache-2.0").color(p.text));
         ui.end_row();
@@ -127,12 +125,10 @@ fn task_manager(ui: &mut Ui, p: Palette) {
                 set(true, ui.ctx().clone());
             }
         }
-        Some(c) if !ours => {
-            hint(ui, format!("Another app opens instead of Task Manager now: {c}. Turning this on replaces it."), p)
-        }
+        Some(c) if !ours => hint(ui, format!("{c} opens instead now. Turning this on replaces it."), p),
         _ => {}
     }
-    hint(ui, "Ctrl+Shift+Esc, Ctrl+Alt+Del and the taskbar's Task Manager open procwatch. Asks for administrator permission to change.", p);
+    hint(ui, "From Ctrl+Shift+Esc, Ctrl+Alt+Del and the taskbar. Changing it asks for administrator permission.", p);
     if ours && crate::widgets::access::button(ui, "Open Windows Task Manager").clicked() {
         // It has to start elevated: started by a normal procwatch, Task Manager runs without rights,
         // restarts itself as administrator, and that relaunch goes through the redirect back to

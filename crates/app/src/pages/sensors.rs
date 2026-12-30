@@ -134,9 +134,9 @@ const FANS: &str = "Fans";
 fn fans_card(ui: &mut Ui, readings: &[Reading], extremes: &HashMap<String, (f32, f32)>, h: &SystemHistory, p: Palette) {
     if readings.is_empty() {
         ui.add_space(6.0);
-        ui.label(RichText::new("This PC reports fan speeds to administrators only.").color(p.text));
+        ui.label(RichText::new("Fan speeds need administrator on this PC.").color(p.text));
         ui.label(
-            RichText::new("The system has no general way to read fans; this laptop's firmware does, behind an administrator check.")
+            RichText::new("They come from the laptop's firmware, which only answers administrators.")
                 .size(12.0)
                 .color(p.muted),
         );

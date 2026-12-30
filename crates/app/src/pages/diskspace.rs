@@ -115,7 +115,7 @@ impl DiskSpacePage {
         let has_result = self.result.lock().unwrap().is_some();
         if !has_result {
             ui.label(
-                RichText::new("Pick a drive or folder to see what's taking space. Nothing is changed by scanning.")
+                RichText::new("Pick a drive or folder to see what's taking space. Scanning changes nothing.")
                     .color(p.muted),
             );
             return;
@@ -341,7 +341,7 @@ impl DiskSpacePage {
                 p,
                 &format!("Move {what} to the Recycle Bin?"),
                 &format!(
-                    "{} — you can restore it from the Recycle Bin. Programs may stop working if they need it.",
+                    "{}. You can restore it from there. Programs that need it may stop working.",
                     format::gigabytes(it.bytes)
                 ),
                 "Move to Recycle Bin",

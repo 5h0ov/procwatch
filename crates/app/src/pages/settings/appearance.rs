@@ -55,7 +55,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
             if r.changed() {
                 s.opacity = 1.0 - transparency;
             }
-            hint(ui, "How much of what's behind the window shows through.", p);
+            hint(ui, "How much shows through from behind the window.", p);
         });
         row(ui, "Layout", p, |ui| {
             ui.horizontal(|ui| {
@@ -65,7 +65,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
                 }
                 done_mark(ui, "layout");
             });
-            hint(ui, "Puts every page's cards, charts and table columns back where they started.", p);
+            hint(ui, "Puts all cards, charts and table columns back where they started.", p);
         });
         row(ui, "All settings", p, |ui| {
             let asking_id = egui::Id::unique("reset-all-asking");
@@ -75,7 +75,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
                 }
                 done_mark(ui, "all");
             });
-            hint(ui, "Every option and layout back to how procwatch starts. App history and recordings are kept.", p);
+            hint(ui, "Every option and layout. App history and recordings are kept.", p);
             // It can't be undone, so it asks first.
             if ui.data(|d| d.get_temp::<bool>(asking_id).unwrap_or(false)) {
                 let answer = crate::widgets::dialog::confirm(
@@ -83,7 +83,7 @@ pub(super) fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
                     "reset-all",
                     p,
                     "Reset all settings?",
-                    "Every option, theme, column and card layout goes back to how procwatch starts. This can't be undone. App history and recordings are kept.",
+                    "Options, theme, columns and card layout go back to their defaults. This can't be undone. App history and recordings are kept.",
                     "Reset everything",
                     None,
                 );

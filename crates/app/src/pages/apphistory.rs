@@ -59,7 +59,7 @@ impl AppHistoryPage {
         text::hint(
             ui,
             format!(
-                "Collected by procwatch while it runs (since {since}); time it wasn't running isn't counted. {}",
+                "Counted only while procwatch runs (since {since}). {}",
                 match history.keep_days() {
                     0 => "Kept forever.".to_string(),
                     d => format!("Kept {d} days."),
