@@ -55,7 +55,7 @@ menu, `pw` on your PATH, updates in place) or the **portable zip** (unzip and ru
   Choose **More info → Run anyway**. Each release lists SHA-256 checksums to check your download.
 - **Update:** click **Update available** in the title bar when a new version is out, then **Restart
   to update**. With the portable zip it opens the download page instead.
-- **Uninstall:** from Windows' Installed apps; your settings stay in `%APPDATA%\procwatch`.
+- **Uninstall:** from Windows' Installed apps; it asks whether to delete your settings too.
 
 More in [Getting started](docs/getting-started.md).
 

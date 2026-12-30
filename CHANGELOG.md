@@ -7,6 +7,7 @@ What changed in each release. Downloads are on the
 
 ### Added
 - A new background, Frosted glass (Settings → Appearance): milky glass with a fine grain.
+- Uninstalling asks whether to delete your settings, app history and recordings too.
 
 ### Changed
 - Glass and Tinted glass let more of what's behind the window through.
@@ -22,6 +23,8 @@ What changed in each release. Downloads are on the
 ### Fixed
 - An update you downloaded but didn't install is still there the next time procwatch starts, instead
   of downloading again. If a newer version is out by then, that one is offered instead.
+- Uninstalling leaves no empty registry entries or downloaded update behind, and removes only
+  procwatch's own folder from PATH.
 
 ## 0.2.0 (2026-12-29)
 

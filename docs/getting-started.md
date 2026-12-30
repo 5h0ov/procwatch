@@ -70,8 +70,11 @@ Uninstall from Windows' **Settings → Apps → Installed apps**. It removes the
 Start menu and desktop shortcuts, `pw` from your PATH, starting at sign-in, and the Task Manager
 redirect if it points at this copy (that step asks for administrator permission).
 
-Your settings, app history and recordings stay in `%APPDATA%\procwatch`. Delete that folder if
-you want them gone too.
+It then asks whether to delete your settings, app history and recordings too (the
+`%APPDATA%\procwatch` folder). They stay unless you say yes, and a silent uninstall keeps them.
+
+Using the portable zip? Run `procwatch.exe --uninstall` before deleting the folder: it closes
+procwatch and undoes starting at sign-in and the Task Manager redirect.
 
 ## System requirements
 

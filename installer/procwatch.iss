@@ -105,17 +105,29 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
-  Path, App: string;
+  Path, App, Data: string;
   P: Integer;
 begin
   if CurUninstallStep <> usPostUninstall then
     exit;
+  // Settings, app history and recordings: kept unless asked otherwise, so reinstalling picks up
+  // where it left off. A silent uninstall (winget) can't ask, so it keeps them.
+  Data := ExpandConstant('{userappdata}\procwatch');
+  if DirExists(Data) and not UninstallSilent then
+    if MsgBox('Also delete your procwatch settings, app history and recordings?' + #13#10#13#10 +
+        'Choose No to keep them for the next time you install procwatch.',
+        mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES then
+      DelTree(Data, True, True, True);
   if not RegQueryStringValue(HKCU, 'Environment', 'Path', Path) then
     exit;
   App := ExpandConstant('{app}');
-  P := Pos(';' + Lowercase(App), Lowercase(Path));
+  // Whole entries only: a folder inside this one, or one whose name starts the same, stays.
+  Path := ';' + Path + ';';
+  P := Pos(';' + Lowercase(App) + ';', Lowercase(Path));
   if P > 0 then begin
     Delete(Path, P, Length(App) + 1);
+    // Without the two separators added above.
+    Path := Copy(Path, 2, Length(Path) - 2);
     RegWriteExpandStringValue(HKCU, 'Environment', 'Path', Path);
   end;
 end;

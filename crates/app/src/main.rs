@@ -39,15 +39,16 @@ fn quit_running() -> bool {
     true
 }
 
-/// Undoes what procwatch changed outside its own files: starting with the OS, and the task manager
-/// redirect when it points at this copy (that one is system-wide, so it asks for permission). Each
-/// step is best-effort: a declined prompt must not stop the uninstall.
+/// Undoes what procwatch changed outside its own files: starting with the OS, a downloaded
+/// update, and the task manager redirect when it points at this copy (that one is system-wide, so it
+/// asks for permission). Each step is best-effort: a declined prompt must not stop the uninstall.
 fn uninstall() {
     quit_running();
     let caps = procwatch_platform::caps();
     if caps.autostart {
         let _ = procwatch_platform::set_autostart(false, false);
     }
+    let _ = std::fs::remove_dir_all(updater::download_dir());
     if caps.taskmgr_redirect {
         let me = std::env::current_exe().ok().map(|e| e.display().to_string()).unwrap_or_default();
         let ours = procwatch_platform::taskmgr::replacement()

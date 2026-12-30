@@ -1,13 +1,13 @@
 //! "Open procwatch instead of Task Manager": the Image File Execution Options redirect that
 //! Process Explorer and System Informer use. Windows starts the `Debugger` program in place of
 //! taskmgr.exe, so Ctrl+Shift+Esc, the taskbar menu and Ctrl+Alt+Del all open procwatch.
-use super::registry::{check, open, text, values, wide};
+use super::registry::{check, open, subkeys, text, values, wide};
 use procwatch_core::actions::ActionError;
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::ERROR_FILE_NOT_FOUND;
 use windows::Win32::System::Registry::{
-    RegCreateKeyExW, RegDeleteValueW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ, KEY_SET_VALUE,
-    KEY_WOW64_64KEY, REG_OPTION_NON_VOLATILE, REG_SZ,
+    RegCreateKeyExW, RegDeleteKeyExW, RegDeleteValueW, RegSetValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+    KEY_SET_VALUE, KEY_WOW64_64KEY, REG_OPTION_NON_VOLATILE, REG_SZ,
 };
 
 const IFEO: &str = r"SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\taskmgr.exe";
@@ -23,9 +23,23 @@ pub fn replacement() -> Option<String> {
 /// Windows run an arbitrary program.
 pub fn set_replace(on: bool) -> Result<(), ActionError> {
     if !on {
-        let k = open(HKEY_LOCAL_MACHINE, IFEO, KEY_SET_VALUE)?;
+        let k = match open(HKEY_LOCAL_MACHINE, IFEO, KEY_SET_VALUE) {
+            // No key: already off.
+            Err(ActionError::NotFound) => return Ok(()),
+            k => k?,
+        };
         let r = unsafe { RegDeleteValueW(k.0, PCWSTR(wide("Debugger").as_ptr())) };
-        return if r == ERROR_FILE_NOT_FOUND { Ok(()) } else { check(r) };
+        if r != ERROR_FILE_NOT_FOUND {
+            check(r)?;
+        }
+        // The key itself too, unless something else keeps settings in it.
+        let empty =
+            open(HKEY_LOCAL_MACHINE, IFEO, KEY_READ).is_ok_and(|k| values(&k).is_empty() && subkeys(&k).is_empty());
+        if empty {
+            let _ =
+                unsafe { RegDeleteKeyExW(HKEY_LOCAL_MACHINE, PCWSTR(wide(IFEO).as_ptr()), KEY_WOW64_64KEY.0, None) };
+        }
+        return Ok(());
     }
     let exe = std::env::current_exe().map_err(|e| ActionError::Other(e.to_string()))?;
     let mut key = HKEY::default();

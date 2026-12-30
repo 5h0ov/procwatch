@@ -218,6 +218,11 @@ pub fn set_autostart(on: bool, minimized: bool) -> Result<(), ActionError> {
     let k = open(HKEY_CURRENT_USER, RUN, KEY_SET_VALUE)?;
     let name = wide(AUTOSTART_NAME);
     if !on {
+        // Windows' on/off mark for the entry goes too, or it stays behind after uninstalling.
+        let (root, path) = approved_key(Place::UserRun);
+        if let Ok(k) = open(root, &path, KEY_SET_VALUE) {
+            let _ = unsafe { RegDeleteValueW(k.0, PCWSTR(name.as_ptr())) };
+        }
         let r = unsafe { RegDeleteValueW(k.0, PCWSTR(name.as_ptr())) };
         return if r == windows::Win32::Foundation::ERROR_FILE_NOT_FOUND { Ok(()) } else { check(r) };
     }
