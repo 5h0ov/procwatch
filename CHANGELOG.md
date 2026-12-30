@@ -18,6 +18,8 @@ What changed in each release. Downloads are on the
 - App history older than 30 days could be deleted after Reset all settings, or when the settings file
   was damaged. Both keep it now.
 - The arrows for scrolling the sidebar and other long lists no longer cover the names in them.
+- On PCs where the CPU's own temperature can't be read, the Overview card showed another sensor's
+  reading as "CPU temperature". It now says System temperature, and never shows a fan speed as one.
 
 ## 0.2.1 (2026-12-30)
 

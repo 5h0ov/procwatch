@@ -2,7 +2,7 @@
 use crate::format;
 use crate::theme::Palette;
 use egui::{Color32, Pos2, Sense, Shape, Stroke, Ui};
-use procwatch_core::hardware::GpuKind;
+use procwatch_core::hardware::{GpuKind, Sensor, SensorKind};
 use procwatch_core::history::SystemHistory;
 use procwatch_core::model::Snapshot;
 use serde::{Deserialize, Serialize};
@@ -30,11 +30,17 @@ impl CardKind {
     }
 }
 
-/// Cards this machine can show: the basics, CPU temperature if any sensor reads, and one per GPU.
+/// The first temperature that isn't the CPU's own, for machines where that one can't be read. (The
+/// list also holds fan speeds.)
+fn other_temperature(snap: &Snapshot) -> Option<&Sensor> {
+    snap.hardware.sensors.iter().find(|s| s.kind == SensorKind::TemperatureC && s.value.is_some())
+}
+
+/// Cards this machine can show: the basics, CPU temperature if any temperature reads, and one per GPU.
 pub fn available_cards(snap: &Snapshot) -> Vec<CardKind> {
     let mut v = vec![CardKind::Cpu, CardKind::Memory, CardKind::Power];
     let hw = &snap.hardware;
-    if hw.cpu.package_temp_c.is_some() || hw.sensors.iter().any(|s| s.value.is_some()) {
+    if hw.cpu.package_temp_c.is_some() || other_temperature(snap).is_some() {
         v.push(CardKind::CpuTemp);
     }
     v.extend(hw.gpus.iter().filter(|g| g.kind != GpuKind::Npu).map(|g| CardKind::Gpu(g.index)));
@@ -87,14 +93,14 @@ pub fn show(ui: &mut Ui, kind: CardKind, snap: &Snapshot, hist: &SystemHistory, 
             let (sub, name) = if t.is_some() {
                 ("CPU package".to_string(), "cpu/temp".to_string())
             } else {
-                // No package sensor: fall back to the first ACPI zone, labelled as such.
-                match snap.hardware.sensors.iter().find(|s| s.value.is_some()) {
+                // No package sensor: fall back to the first ACPI zone, titled and labelled as such.
+                match other_temperature(snap) {
                     Some(s) => (s.label.clone(), format!("sensor:{}", s.id)),
                     None if !snap.hardware.ready => ("Reading…".into(), String::new()),
                     None => ("No temperature sensor readable".into(), String::new()),
                 }
             };
-            let value = t.or_else(|| snap.hardware.sensors.iter().find_map(|s| s.value));
+            let value = t.or_else(|| other_temperature(snap).and_then(|s| s.value));
             (format::celsius(value), sub, device_series(hist, &name), 105.0)
         }
         CardKind::Gpu(i) => match snap.hardware.gpus.iter().find(|g| g.index == i && g.kind != GpuKind::Npu) {
@@ -113,6 +119,10 @@ pub fn show(ui: &mut Ui, kind: CardKind, snap: &Snapshot, hist: &SystemHistory, 
     };
     let title = match kind {
         CardKind::Gpu(i) => format!("GPU {i}"),
+        // Firmware's own sensor, often on the board and far cooler than the CPU: not to be read as it.
+        CardKind::CpuTemp if snap.hardware.cpu.package_temp_c.is_none() && other_temperature(snap).is_some() => {
+            "System temperature".into()
+        }
         k => k.title().to_string(),
     };
 
@@ -237,4 +247,29 @@ pub fn real_drag(ui: &Ui, r: &egui::Response) -> bool {
             (Some(a), Some(b)) => a.distance(b) >= DRAG_START_PX,
             _ => false,
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Fans are in the same list as temperatures: on a machine with a fan sensor and no temperature,
+    // the card showed the fan's 4,400 RPM as 4,400 °C.
+    #[test]
+    fn a_fan_speed_is_not_a_temperature() {
+        let sensor = |kind, value| Sensor {
+            id: "x".into(),
+            label: "x".into(),
+            source: "test",
+            kind,
+            value: Some(value),
+            max: None,
+            note: None,
+        };
+        let mut snap = Snapshot::empty();
+        snap.hardware.sensors = vec![sensor(SensorKind::Rpm, 4400.0)];
+        assert!(!available_cards(&snap).contains(&CardKind::CpuTemp));
+        snap.hardware.sensors.push(sensor(SensorKind::TemperatureC, 28.0));
+        assert_eq!(other_temperature(&snap).and_then(|s| s.value), Some(28.0));
+    }
 }
