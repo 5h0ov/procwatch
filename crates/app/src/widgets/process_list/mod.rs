@@ -73,14 +73,16 @@ impl ProcessList {
                 let shown = self.paused.as_ref().unwrap_or(live);
                 // The same processes the list shows: "By app" leaves out System Idle Process.
                 let n = shown.processes.iter().filter(|r| !s.group_by_app || r.pid != 0).count();
-                let text = if self.paused.is_some() {
-                    format!("Paused · {} processes", n)
+                let count = format!("{n} processes");
+                let texts = if self.paused.is_some() {
+                    vec![format!("Paused · {count}"), count]
                 } else if self.hovering {
-                    format!("Order held while pointer is over the list · {} processes", n)
+                    let long = format!("Order held while the pointer is here · {count}");
+                    vec![long, format!("Order held · {count}"), count]
                 } else {
-                    format!("{} processes", n)
+                    vec![count]
                 };
-                crate::widgets::text::hint(ui, text, p);
+                crate::widgets::text::hint_that_fits(ui, texts, p);
             });
         });
         if toggle_pause {

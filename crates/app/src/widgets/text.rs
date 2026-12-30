@@ -31,6 +31,17 @@ pub fn hint(ui: &mut Ui, text: impl Into<String>, p: Palette) {
     ui.label(RichText::new(text).size(12.0).color(p.muted));
 }
 
+/// `hint` with the first of `texts` (longest first) that fits what's left of the row; none if even
+/// the last doesn't, rather than drawing over the controls beside it.
+pub fn hint_that_fits(ui: &mut Ui, texts: Vec<String>, p: Palette) {
+    let room = ui.available_width();
+    let font = egui::FontId::proportional(12.0);
+    let width = |t: &String| ui.painter().layout_no_wrap(t.clone(), font.clone(), p.muted).size().x;
+    if let Some(t) = texts.into_iter().find(|t| width(t) <= room) {
+        hint(ui, t, p);
+    }
+}
+
 /// A muted line standing in for a list or chart with nothing in it.
 pub fn empty(ui: &mut Ui, text: &str, p: Palette) {
     ui.label(RichText::new(text).color(p.muted));

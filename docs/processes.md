@@ -33,8 +33,8 @@ A→Z / lowest first; the number columns start with the largest.
 ### Order held while the pointer is over the list
 
 While your pointer is over the list, rows keep their order even as numbers change, so the row you
-are about to click doesn't move. The list header says **Order held while pointer is over the
-list**. Move the pointer away and it re-sorts.
+are about to click doesn't move. The list header says **Order held while the pointer is
+here**. Move the pointer away and it re-sorts.
 
 ### Pause
 

@@ -23,6 +23,8 @@ What changed in each release. Downloads are on the
 ### Fixed
 - An update you downloaded but didn't install is still there the next time procwatch starts, instead
   of downloading again. If a newer version is out by then, that one is offered instead.
+- In a narrow window, the "Order held" note above the process list no longer covers the By app / Flat
+  choice.
 - Uninstalling leaves no empty registry entries or downloaded update behind, and removes only
   procwatch's own folder from PATH.
 
