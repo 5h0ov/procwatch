@@ -17,6 +17,7 @@ What changed in each release. Downloads are on the
 ### Fixed
 - App history older than 30 days could be deleted after Reset all settings, or when the settings file
   was damaged. Both keep it now.
+- The arrows for scrolling the sidebar and other long lists no longer cover the names in them.
 
 ## 0.2.1 (2026-12-30)
 
