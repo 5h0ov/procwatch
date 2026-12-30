@@ -21,6 +21,21 @@ Note: an earlier unaligned run (PowerShell's `Get-Counter` started ~2.5 s before
 showed differences of ~1 point for bursty processes. Those came from the windows not matching, not from
 procwatch; always compare over identical instants.
 
+### CPU % and Task Manager
+
+procwatch shows **how much of the time** the processor was busy: an app that kept one of 12 logical
+processors busy the whole time reads 8.3%. That is Windows' own `% Processor Time`.
+
+Task Manager can show another figure, for one or more of these reasons:
+
+- **It may count speed too.** Many versions of Windows' Task Manager use "processor utility", which
+  is scaled by clock speed. It reads higher than procwatch while the processor is boosting, and lower
+  while it runs below its base speed (saving power, or hot). Newer Windows 11 versions use time on the
+  Processes page and offer the old figure as a **CPU Utility** column.
+- **It may group differently.** procwatch's "By app" adds up an app's processes. Compare one process
+  by its PID, on Task Manager's Details page.
+- **The moments differ.** Each app averages over its own second or so, and CPU use jumps around.
+
 ## GPU
 
 NVIDIA power, clocks and temperature match `nvidia-smi` exactly (e.g. 7.40 W / 1755 MHz on a laptop GPU).

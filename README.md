@@ -96,8 +96,9 @@ uninstalling undoes it too. See [Task Manager](docs/task-manager.md).
 
 **Why is a number different from Task Manager?**
 Usually it's what's being measured. For example, procwatch's CPU % is processor time, as Windows'
-performance counters report it; Task Manager's Processes tab shows "processor utility", which
-scales with clock speed, so it can read higher or lower. See [docs/accuracy.md](docs/accuracy.md).
+performance counters report it; many versions of Task Manager show "processor utility", which scales
+with clock speed, so it can read higher or lower. See
+[CPU % and Task Manager](docs/accuracy.md#cpu--and-task-manager).
 
 **Where are my settings? How do I reset them?**
 In `%APPDATA%\procwatch\config\settings.toml`. **Settings → Reset layout** resets cards and
