@@ -164,8 +164,7 @@ impl App {
         let backdrop = self.backdrop();
         let dark = ui.visuals().dark_mode;
         // With the backdrop off the background is always solid, whatever the slider says.
-        let opacity =
-            if backdrop == settings::Backdrop::Off { 1.0 } else { self.settings.opacity.max(settings::MIN_OPACITY) };
+        let opacity = if backdrop == settings::Backdrop::Off { 1.0 } else { self.settings.opacity };
         let wanted =
             (self.settings.theme, self.settings.preset, self.settings.accent, opacity.to_bits(), backdrop, dark);
         if std::mem::take(&mut self.backdrop_off_pending) {
@@ -266,7 +265,7 @@ impl procwatch_window::App for App {
         if self.backdrop() == settings::Backdrop::Off {
             ui.painter().rect_filled(ui.ctx().content_rect(), 0.0, p.sidebar);
         }
-        theme::grain(ui.painter(), ui.ctx().content_rect(), p);
+        let grain = theme::grain_place(ui.painter());
         if procwatch_platform::caps().custom_title_bar {
             egui::Panel::top("title_bar")
                 // No hard lines: they show as black strokes over a blurred or clear background.
@@ -314,6 +313,9 @@ impl procwatch_window::App for App {
                 self.show_page(ui, &snap, p);
             }
         });
+        if let Some(place) = grain {
+            theme::grain(ui.painter(), place, ui.ctx().content_rect(), p);
+        }
         crate::updater::tick(ui.ctx(), self.settings.check_updates);
         crate::updater::show_notes(ui.ctx(), p);
         // The dialog's "Don't ask again" changes the setting; save it right away.

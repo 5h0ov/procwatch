@@ -1,7 +1,7 @@
 //! Colours and fonts. Neutral greys, one accent colour (charts and the selected item only),
 //! no shadows or gradients.
 use egui::{Color32, CornerRadius, FontData, FontDefinitions, FontFamily, Stroke, Visuals};
-use procwatch_core::settings::{Backdrop, Theme, ThemePreset, MIN_OPACITY};
+use procwatch_core::settings::{Backdrop, Theme, ThemePreset};
 
 #[derive(Clone, Copy)]
 pub struct Palette {
@@ -94,10 +94,8 @@ pub fn palette(dark: bool, accent: [u8; 3]) -> Palette {
 /// The blur shows through a thin film of the theme's background, and panels lighten it (or, in a
 /// light theme, whiten it) instead of covering it with a colour of their own.
 fn glass_palette(p: Palette, dark: bool, o: f32, kind: u8) -> Palette {
-    // The slider's far end leaves the thinnest film: a little always stays, for text over a white
-    // window (or, in a light theme, a black one). Frosted glass is milkier than clear glass.
-    let least = if kind == 3 { FROSTED_FILM } else { GLASS_FILM };
-    let film = film(least, o);
+    // Frosted glass is milkier than clear glass.
+    let film = film(if kind == 3 { FROSTED_FILM } else { GLASS_FILM }, o);
     let tinted = kind == 2;
     // A darker (or whiter) film keeps text as readable while covering less of what's behind. Near
     // solid it returns to the theme's own colour.
@@ -120,32 +118,51 @@ fn glass_palette(p: Palette, dark: bool, o: f32, kind: u8) -> Palette {
     }
 }
 
-/// How much of the theme's colour covers what's behind: `least` at the slider's far end, all at solid.
-fn film(least: f32, opacity: f32) -> f32 {
-    least + (1.0 - least) * ((opacity - MIN_OPACITY) / (1.0 - MIN_OPACITY)).clamp(0.0, 1.0)
-}
+/// How much of the theme's colour covers what's behind, at 90% and at 100% transparency.
+type Film = (f32, f32);
 
-/// Acrylic keeps more of the theme's colour than glass: the calm, easy-to-read one.
-const ACRYLIC_FILM: f32 = 0.62;
-const GLASS_FILM: f32 = 0.38;
-const FROSTED_FILM: f32 = 0.44;
-
-/// Frosted glass's grain, over the whole window: call before the panels are drawn. Nothing on the
-/// other backgrounds.
-pub fn grain(painter: &egui::Painter, rect: egui::Rect, p: Palette) {
-    if glass() == 3 {
-        // The page's film goes on top and hides part of it: draw it that much stronger.
-        let seen = 1.0 - p.bg.a() as f32 / 255.0;
-        crate::grain::paint(painter, rect, GRAIN / seen.max(GRAIN));
+/// The film at `opacity`. It thins evenly up to 90%, where text is still easy to read over most
+/// windows; the last stretch goes quickly to as clear as that background gets.
+fn film((at_90, at_100): Film, opacity: f32) -> f32 {
+    let o = opacity.clamp(0.0, 1.0);
+    if o < 0.1 {
+        egui::lerp(at_100..=at_90, o / 0.1)
+    } else {
+        egui::lerp(at_90..=1.0, (o - 0.1) / 0.9)
     }
 }
 
+/// Acrylic keeps more of the theme's colour than glass: the calm, easy-to-read one.
+const ACRYLIC_FILM: Film = (0.62, 0.40);
+const GLASS_FILM: Film = (0.38, 0.08);
+const FROSTED_FILM: Film = (0.44, 0.20);
+
+/// The panels drawn this frame, which Frosted glass's grain stays out of: behind text it's a
+/// distraction.
+static PANELS: std::sync::Mutex<Vec<egui::Rect>> = std::sync::Mutex::new(Vec::new());
+
+/// Keeps a place for Frosted glass's grain under everything drawn after this; `grain` fills it once
+/// the panels are known. `None` on the other backgrounds.
+pub fn grain_place(painter: &egui::Painter) -> Option<egui::layers::ShapeIdx> {
+    PANELS.lock().unwrap().clear();
+    (glass() == 3).then(|| painter.add(egui::Shape::Noop))
+}
+
+/// Draws the grain over the window, around the panels, in the place kept for it.
+pub fn grain(painter: &egui::Painter, place: egui::layers::ShapeIdx, rect: egui::Rect, p: Palette) {
+    // The page's film goes on top and hides part of it: draw it that much stronger.
+    let seen = 1.0 - p.bg.a() as f32 / 255.0;
+    let mesh = crate::grain::shape(painter.ctx(), rect, &PANELS.lock().unwrap(), GRAIN / seen.max(GRAIN));
+    painter.set(place, mesh);
+}
+
 /// How light or dark the strongest speck looks.
-const GRAIN: f32 = 0.09;
+const GRAIN: f32 = 0.06;
 
 /// A panel's background (every card on every page). Glass also gets a bright line along its top
 /// edge, where light catches it.
 pub fn panel(painter: &egui::Painter, rect: egui::Rect, p: Palette) {
+    PANELS.lock().unwrap().push(rect.intersect(painter.clip_rect()));
     painter.add(panel_shape(rect, p));
 }
 
@@ -153,6 +170,7 @@ pub fn panel(painter: &egui::Painter, rect: egui::Rect, p: Palette) {
 pub fn panel_around(ui: &mut egui::Ui, margin: f32, p: Palette, add: impl FnOnce(&mut egui::Ui)) -> egui::Response {
     let behind = ui.painter().add(egui::Shape::Noop);
     let r = egui::Frame::NONE.inner_margin(margin).show(ui, add).response;
+    PANELS.lock().unwrap().push(r.rect.intersect(ui.clip_rect()));
     ui.painter().set(behind, panel_shape(r.rect, p));
     r
 }

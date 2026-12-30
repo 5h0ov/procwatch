@@ -17,14 +17,15 @@ Pick a swatch under **Appearance → Theme**:
 **Background** sets what's behind the window's panels:
 
 - **Opaque**: a normal solid window.
-- **Clear**: see-through, set by the **Transparency** slider.
+- **Clear**: see-through, set by the **Transparency** slider. At 100% there's no background at all, so
+  text can be hard to read over a bright window.
 - **Blur** and **Acrylic** (blur tinted with the theme), where your version of Windows supports
   them.
 - **Glass**: whatever is behind the window, blurred but in its own colours (Acrylic mutes them),
   with cards drawn as clear panels. **Tinted glass** adds your theme's accent colour, and
-  **Frosted glass** is milkier with a fine grain. They work with every theme, where Acrylic is
-  supported. A thin layer of the theme's colour always stays, so text is readable over a bright
-  window.
+  **Frosted glass** is milkier with a fine grain around the cards. They work with every theme,
+  where Acrylic is supported. A thin layer of the theme's colour always stays. If text is hard to
+  read over a bright window, lower the transparency.
 
 ![The Overview page with the Frosted glass background](images/frosted.png)
 

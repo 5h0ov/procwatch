@@ -9,6 +9,10 @@ What changed in each release. Downloads are on the
 - What's new opens inside procwatch instead of your browser, and is always there in Settings →
   Updates. After an update, the title bar offers it once.
 
+### Changed
+- Transparency goes up to 100% (it stopped at 90%), so every background can be more see-through.
+- Frosted glass has a softer grain, and none behind cards, so text on them is easier to read.
+
 ## 0.2.1 (2026-12-30)
 
 ### Added
