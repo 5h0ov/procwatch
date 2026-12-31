@@ -2,10 +2,12 @@
 //! processes. Like Task Manager's Users tab. Processes are matched to users by session.
 use crate::format;
 use crate::theme::Palette;
+use crate::widgets::loader::Loader;
+use crate::widgets::text;
 use egui::{RichText, Ui};
 use procwatch_core::model::{ProcessRow, Snapshot};
 use procwatch_core::users::UserSession;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Sign-ins change rarely; re-read the session list this often.
 const SESSIONS_EVERY: Duration = Duration::from_secs(5);
@@ -14,8 +16,7 @@ const SHOWN: usize = 12;
 
 #[derive(Default)]
 pub struct UsersPage {
-    sessions: Vec<UserSession>,
-    read_at: Option<Instant>,
+    sessions: Loader<Vec<UserSession>>,
 }
 
 struct Totals {
@@ -38,20 +39,25 @@ fn totals(rows: &[&ProcessRow]) -> Totals {
 }
 
 impl UsersPage {
+    pub fn leave(&mut self) {
+        self.sessions.leave();
+    }
+
     pub fn ui(&mut self, ui: &mut Ui, snap: &Snapshot, p: Palette) {
-        if self.read_at.is_none_or(|t| t.elapsed() >= SESSIONS_EVERY) {
-            self.sessions = procwatch_platform::user_sessions();
-            self.read_at = Some(Instant::now());
-        }
+        self.sessions.ensure(ui.ctx(), "procwatch-users", SESSIONS_EVERY, || procwatch_platform::user_sessions);
         ui.label(RichText::new("Users").size(20.0).color(p.text));
         ui.add_space(10.0);
-        if self.sessions.is_empty() {
+        let Some(sessions) = self.sessions.get() else {
+            text::busy(ui, "Reading users…", p);
+            return;
+        };
+        if sessions.is_empty() {
             ui.label(RichText::new("No signed-in users could be read on this system.").color(p.muted));
             return;
         }
         crate::widgets::scroll::fill(ui, "users", |ui| {
-            let single = self.sessions.len() == 1;
-            for s in &self.sessions {
+            let single = sessions.len() == 1;
+            for s in &sessions {
                 let rows: Vec<&ProcessRow> =
                     snap.processes.iter().filter(|r| r.session_id == Some(s.session_id)).collect();
                 let t = totals(&rows);

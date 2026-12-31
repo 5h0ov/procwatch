@@ -2,6 +2,7 @@
 //! address or port; sort by any column; close a TCP connection where the OS allows it. Addresses
 //! are never looked up in DNS (that would be a network call).
 use crate::theme::Palette;
+use crate::widgets::loader::Loader;
 use crate::widgets::text;
 use egui::{RichText, Ui};
 use procwatch_core::actions::ActionError;
@@ -9,15 +10,15 @@ use procwatch_core::connections::{Connection, ConnectionSource, Protocol, TcpSta
 use procwatch_core::model::Snapshot;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const REFRESH: Duration = Duration::from_secs(2);
 const SORT: crate::widgets::columns::SortState = crate::widgets::columns::SortState { col: 0, asc: true };
 
 pub struct ConnectionsPage {
+    /// For what can be closed; the list is read on its own thread.
     source: Box<dyn ConnectionSource>,
-    list: Option<Result<Vec<Connection>, ActionError>>,
-    read_at: Option<Instant>,
+    list: Loader<Result<Vec<Connection>, ActionError>>,
     search: String,
     /// Hide sockets only waiting for connections (listening TCP, unconnected UDP).
     connected_only: bool,
@@ -28,8 +29,7 @@ impl Default for ConnectionsPage {
     fn default() -> Self {
         Self {
             source: procwatch_platform::connection_source(),
-            list: None,
-            read_at: None,
+            list: Default::default(),
             search: String::new(),
             connected_only: false,
             error: Default::default(),
@@ -55,13 +55,15 @@ fn state(c: &Connection) -> &'static str {
 }
 
 impl ConnectionsPage {
+    pub fn leave(&mut self) {
+        self.list.leave();
+    }
+
     pub fn ui(&mut self, ui: &mut Ui, snap: &Snapshot, p: Palette) {
-        // The table read costs about a millisecond; every 2 s is plenty.
-        if self.read_at.is_none_or(|t| t.elapsed() >= REFRESH) {
-            self.list = Some(self.source.list());
-            self.read_at = Some(Instant::now());
-            ui.ctx().request_repaint_after(REFRESH);
-        }
+        self.list.ensure(ui.ctx(), "procwatch-connections", REFRESH, || {
+            let mut source = procwatch_platform::connection_source();
+            move || source.list()
+        });
         let names: HashMap<u32, &str> = snap.processes.iter().map(|r| (r.pid, r.name.as_str())).collect();
         let name = |pid: u32| -> String {
             match pid {
@@ -78,8 +80,8 @@ impl ConnectionsPage {
             crate::widgets::access::checkbox(ui, &mut self.connected_only, "Connected only");
         });
         ui.add_space(8.0);
-        let all = match &self.list {
-            Some(Ok(l)) => l.clone(),
+        let all = match self.list.get() {
+            Some(Ok(l)) => l,
             Some(Err(ActionError::Unsupported)) => {
                 crate::widgets::text::unsupported(ui, "Connections", p);
                 return;
@@ -88,7 +90,10 @@ impl ConnectionsPage {
                 ui.label(RichText::new(format!("Couldn't read connections. {e}")).color(p.muted));
                 return;
             }
-            None => return,
+            None => {
+                text::busy(ui, "Reading connections…", p);
+                return;
+            }
         };
         let q = self.search.to_lowercase();
         let mut rows: Vec<(Connection, String)> = all
@@ -221,7 +226,7 @@ impl ConnectionsPage {
         if !close.is_empty() {
             // Needs administrator rights; asks on a background thread so the window stays responsive.
             // One after another, so a declined permission prompt stops the rest.
-            let (err, ctx) = (self.error.clone(), ui.ctx().clone());
+            let (err, reload, ctx) = (self.error.clone(), self.list.reload(), ui.ctx().clone());
             std::thread::spawn(move || {
                 for c in close {
                     let r = procwatch_platform::connection_source().close(&c);
@@ -238,9 +243,9 @@ impl ConnectionsPage {
                         Err(e) => *err.lock().unwrap() = Some(format!("Couldn't close the connection. {e}")),
                     }
                 }
+                reload.request();
                 ctx.request_repaint();
             });
-            self.read_at = None;
         }
     }
 

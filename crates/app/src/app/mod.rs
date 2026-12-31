@@ -219,6 +219,7 @@ fn spawn_collector(
             let showing = h == 0 || procwatch_platform::window_showing(h);
             // Hidden: readings only pages show are taken less often (see `set_watched`).
             procwatch_platform::set_watched(showing);
+            crate::widgets::loader::set_showing(showing);
             if showing {
                 // A 1 ms delay, not "now": egui answers every immediate request with two frames
                 // (to let layouts settle), which doubled the cost of each data update. A delayed
@@ -236,6 +237,7 @@ impl procwatch_window::App for App {
         crate::widgets::access::begin(ui.ctx());
         // Drawing means the window is back: full readings from the next tick, not the one after.
         procwatch_platform::set_watched(true);
+        crate::widgets::loader::set_showing(true);
         self.apply_theme(ui, hwnd);
         self.tray_and_close(ui.ctx(), hwnd);
         self.interval_ms.store(self.settings.refresh_ms, Ordering::Relaxed);

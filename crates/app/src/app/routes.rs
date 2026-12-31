@@ -19,6 +19,12 @@ impl App {
         if self.page != Page::Tool(Tool::InstalledApps) {
             self.installed.leave();
         }
+        if self.page != Page::Tool(Tool::Connections) {
+            self.connections.leave();
+        }
+        if self.page != Page::Tool(Tool::Users) {
+            self.users.leave();
+        }
         if self.page != Page::Tool(Tool::DiskSpace) {
             self.diskspace.leave();
         }
