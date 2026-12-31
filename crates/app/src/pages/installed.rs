@@ -1,12 +1,14 @@
 //! Installed apps: name, publisher, version, install date and size, sortable and searchable, with
-//! Uninstall (runs the app's own uninstaller after asking). Read while the page is open.
+//! Uninstall (runs the app's own uninstaller, or has the system remove its package, after asking).
+//! Read while the page is open.
 use crate::format;
 use crate::theme::Palette;
 use crate::widgets::loader::Loader;
 use crate::widgets::text;
 use egui::{RichText, Ui};
 use procwatch_core::actions::ActionError;
-use procwatch_core::installed::InstalledApp;
+use procwatch_core::installed::{InstalledApp, Uninstall};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// Uninstallers finish on their own time; re-read the list this often while the page is open.
@@ -14,11 +16,18 @@ const REFRESH: Duration = Duration::from_secs(10);
 const SORT: crate::widgets::columns::SortState = crate::widgets::columns::SortState { col: 0, asc: true };
 
 #[derive(Default)]
+struct Shared {
+    message: Option<String>,
+    /// Names of the packages being removed.
+    removing: Vec<String>,
+}
+
+#[derive(Default)]
 pub struct InstalledPage {
     list: Loader<Result<Vec<InstalledApp>, ActionError>>,
     search: String,
     confirm: Option<InstalledApp>,
-    message: Option<String>,
+    shared: Arc<Mutex<Shared>>,
 }
 
 impl InstalledPage {
@@ -85,6 +94,10 @@ impl InstalledPage {
                 .size(12.0)
                 .color(p.muted),
         );
+        let removing = self.shared.lock().unwrap().removing.join(", ");
+        if !removing.is_empty() {
+            text::busy(ui, &format!("Removing {removing}…"), p);
+        }
         ui.add_space(4.0);
         self.table(ui, &rows, sort, p);
         self.modals(ui.ctx(), p);
@@ -100,7 +113,7 @@ impl InstalledPage {
             columns::Col::text("Version", Column::initial(130.0).at_least(70.0).clip(true)),
             columns::Col::num("Installed", Column::initial(100.0).at_least(80.0)),
             columns::Col::num("Size", Column::initial(90.0).at_least(70.0)),
-            columns::Col::text("For", Column::initial(90.0).at_least(70.0)),
+            columns::Col::text("For", Column::initial(100.0).at_least(70.0)),
         ];
         let cell = |ui: &mut Ui, r: usize, c: usize| {
             let a = rows[r];
@@ -146,29 +159,56 @@ impl InstalledPage {
         }
     }
 
+    /// Off the UI thread: a permission prompt blocks until it's answered, and removing a package takes
+    /// a few seconds.
+    fn uninstall(&self, app: InstalledApp, ctx: &egui::Context) {
+        let (shared, reload, ctx) = (self.shared.clone(), self.list.reload(), ctx.clone());
+        // An uninstaller shows its own progress.
+        let package = matches!(app.uninstall, Some(Uninstall::Package(_)));
+        if package {
+            shared.lock().unwrap().removing.push(app.name.clone());
+        }
+        std::thread::spawn(move || {
+            let r = procwatch_platform::installed_source().uninstall(&app);
+            let mut s = shared.lock().unwrap();
+            if let Some(i) = s.removing.iter().position(|n| package && *n == app.name) {
+                s.removing.remove(i);
+            }
+            match r {
+                Ok(()) | Err(ActionError::Cancelled) => {}
+                Err(e) => s.message = Some(format!("Couldn't uninstall {}. {e}", app.name)),
+            }
+            reload.request();
+            ctx.request_repaint();
+        });
+    }
+
     fn modals(&mut self, ctx: &egui::Context, p: Palette) {
         if let Some(app) = self.confirm.clone() {
+            let what = match app.uninstall {
+                Some(Uninstall::Package(_)) => "It's removed right away, with its settings and data.",
+                _ => "Its own uninstaller will open.",
+            };
             let decided = crate::widgets::dialog::confirm(
                 ctx,
                 "uninstall-confirm",
                 p,
                 &format!("Uninstall {}?", app.name),
-                "Its own uninstaller will open.",
+                what,
                 "Uninstall",
                 None,
             );
             if let Some(go) = decided {
                 self.confirm = None;
                 if go {
-                    if let Err(e) = procwatch_platform::installed_source().uninstall(&app) {
-                        self.message = Some(format!("Couldn't uninstall {}. {e}", app.name));
-                    }
+                    self.uninstall(app, ctx);
                 }
             }
         }
-        if let Some(msg) = self.message.clone() {
+        let message = self.shared.lock().unwrap().message.clone();
+        if let Some(msg) = message {
             if crate::widgets::dialog::notice(ctx, "installed-message", p, None, &msg, None).is_some() {
-                self.message = None;
+                self.shared.lock().unwrap().message = None;
             }
         }
     }

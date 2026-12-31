@@ -1,6 +1,6 @@
 //! Startup apps the way Task Manager lists them: the Run registry keys and the Startup folders,
 //! with enabled / disabled kept in the same "StartupApproved" place Task Manager uses, so a change
-//! here shows there and the other way round.
+//! here shows there and the other way round. App packages declare theirs (`packages.rs`).
 use super::registry::{check, open, text, values, wide, Key};
 use procwatch_core::actions::ActionError;
 use procwatch_core::startup::{program_of, Scope, StartupItem, StartupManager, StartupPlace};
@@ -126,7 +126,16 @@ fn item(name: String, command: String, program: Option<String>, place: Place) ->
     let program = program.map(PathBuf::from).filter(|p| p.is_file());
     let publisher = program.as_deref().and_then(|p| super::details::version_string(p, "CompanyName"));
     let app_name = program.as_deref().and_then(|p| super::details::version_string(p, "FileDescription"));
-    StartupItem { enabled: enabled(place, &name), name, command, program, publisher, app_name, place: place.describe() }
+    StartupItem {
+        enabled: enabled(place, &name),
+        name,
+        command,
+        program,
+        icon: None,
+        publisher,
+        app_name,
+        place: place.describe(),
+    }
 }
 
 impl StartupManager for WinStartup {
@@ -167,12 +176,16 @@ impl StartupManager for WinStartup {
                 out.push(item(name, command, program, place));
             }
         }
+        super::packages::startup(&mut out);
         Ok(out)
     }
 
     /// Writes Task Manager's flag: 02 (enabled) or 03 (disabled) followed by the time it was
     /// disabled, 12 bytes in all.
     fn set_enabled(&self, place: &str, name: &str, on: bool) -> Result<(), ActionError> {
+        if place == super::packages::PLACE {
+            return super::packages::set_startup(name, on);
+        }
         // The id may come from the command line (`--elevated startup`): unknown ones are refused.
         let place = Place::from_id(place).ok_or(ActionError::NotFound)?;
         let (root, path) = approved_key(place);

@@ -2,7 +2,7 @@
 use procwatch_core::actions::ActionError;
 use windows::core::{PCWSTR, PWSTR};
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, WIN32_ERROR,
+    ERROR_ACCESS_DENIED, ERROR_FILE_NOT_FOUND, ERROR_MORE_DATA, ERROR_NO_MORE_ITEMS, ERROR_SUCCESS, WIN32_ERROR,
 };
 use windows::Win32::System::Registry::{
     RegCloseKey, RegEnumKeyExW, RegEnumValueW, RegOpenKeyExW, HKEY, KEY_WOW64_64KEY, REG_SAM_FLAGS,
@@ -43,10 +43,13 @@ pub fn open(root: HKEY, path: &str, access: REG_SAM_FLAGS) -> Result<Key, Action
 /// Every value in a key as (name, data bytes).
 pub fn values(k: &Key) -> Vec<(String, Vec<u8>)> {
     let mut out = Vec::new();
-    for i in 0.. {
-        let mut name = vec![0u16; 16_384];
+    // One pair of buffers for the whole key. A value's name has at most 16,383 characters; its data
+    // has no limit, so that buffer grows when a value needs more.
+    let mut name = vec![0u16; 16_384];
+    let mut data = vec![0u8; 4096];
+    let mut i = 0;
+    loop {
         let mut name_len = name.len() as u32;
-        let mut data = vec![0u8; 32_768];
         let mut data_len = data.len() as u32;
         let r = unsafe {
             RegEnumValueW(
@@ -63,11 +66,14 @@ pub fn values(k: &Key) -> Vec<(String, Vec<u8>)> {
         if r == ERROR_NO_MORE_ITEMS {
             break;
         }
-        if r != ERROR_SUCCESS {
+        if r == ERROR_MORE_DATA && data_len as usize > data.len() {
+            data.resize(data_len as usize, 0);
             continue;
         }
-        data.truncate(data_len as usize);
-        out.push((String::from_utf16_lossy(&name[..name_len as usize]), data));
+        i += 1;
+        if r == ERROR_SUCCESS {
+            out.push((String::from_utf16_lossy(&name[..name_len as usize]), data[..data_len as usize].to_vec()));
+        }
     }
     out
 }

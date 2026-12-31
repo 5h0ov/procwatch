@@ -88,6 +88,7 @@ mod drivers;
 mod files;
 pub mod http;
 mod installed;
+mod packages;
 mod registry;
 pub mod snap;
 pub mod speedtest;

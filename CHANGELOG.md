@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+### Added
+- Installed apps lists Store apps too, and can uninstall them.
+- Startup apps lists Store apps that start when you sign in, and can turn them on or off.
+
 ### Fixed
 - Uninstalling an app whose uninstaller needs administrator rights (7-Zip, Steam, OBS and others) failed.
   It now asks for permission.

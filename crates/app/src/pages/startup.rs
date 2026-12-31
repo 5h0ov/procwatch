@@ -173,7 +173,11 @@ impl StartupPage {
                     return;
                 }
                 1 => {
-                    return crate::widgets::icons::cell(ui, s.program.as_deref(), RichText::new(title(s)).color(color))
+                    return crate::widgets::icons::cell(
+                        ui,
+                        s.icon.as_deref().or(s.program.as_deref()),
+                        RichText::new(title(s)).color(color),
+                    )
                 }
                 2 => (s.publisher.clone().unwrap_or_default(), p.muted),
                 3 => (s.place.label.clone(), p.muted),

@@ -35,7 +35,7 @@ opens Windows' own Services tool.
 
 What starts when you sign in, enabled or not, with its publisher. Click the switch, or select a
 row and press Space, to enable or disable it. It uses the same record as Task Manager, so the two
-agree. Items for every user ask for administrator rights.
+agree. Items for every user ask for administrator rights. Store apps are listed too.
 
 ## Users
 
@@ -43,8 +43,9 @@ Everyone signed in, with the CPU, memory, power and disk their processes use, an
 
 ## Installed apps
 
-Name, publisher, version, install date and size. **Uninstall** asks first, then opens the app's
-own uninstaller.
+Name, publisher, version, install date and size, for desktop and Store apps (Windows doesn't report a
+size for Store apps). **Uninstall** asks first, then opens the app's own uninstaller; a Store app is
+removed right away, with its settings and data.
 
 ## Drivers
 

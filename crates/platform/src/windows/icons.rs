@@ -1,18 +1,21 @@
 //! A program's icon as RGBA pixels, from the same source Explorer and Task Manager use.
 use std::path::Path;
 use windows::core::PCWSTR;
+use windows::Win32::Foundation::SIZE;
 use windows::Win32::Graphics::Gdi::{
     CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-    DIB_RGB_COLORS, HGDIOBJ,
+    DIB_RGB_COLORS, HBITMAP, HGDIOBJ,
 };
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, FILE_FLAGS_AND_ATTRIBUTES};
 use windows::Win32::UI::Shell::{
-    ExtractIconExW, SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES,
+    ExtractIconExW, IShellItemImageFactory, SHCreateItemFromParsingName, SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON,
+    SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES, SIIGBF_ICONONLY,
 };
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
 /// The exe's icon (32×32, drawn smaller so it stays sharp on high-DPI screens): width, height
-/// and RGBA rows. `None` when the file has none or can't be read (protected processes).
+/// and RGBA rows. Also takes an app package's place in the Start menu
+/// (`packages::icon`). `None` when the file has none or can't be read (protected processes).
 pub fn exe_icon(path: &Path) -> Option<(u32, u32, Vec<u8>)> {
     // The shell lookup needs COM on the calling thread; set it up once per thread.
     thread_local!(static COM: () = unsafe {
@@ -29,6 +32,9 @@ pub fn exe_icon(path: &Path) -> Option<(u32, u32, Vec<u8>)> {
     } else {
         path.as_os_str().encode_wide_null()
     };
+    if path.starts_with(super::packages::START_MENU) {
+        return unsafe { start_menu_icon(&wide) };
+    }
     if let Some((file, index)) = numbered(&path.to_string_lossy()) {
         return numbered_icon(file, index);
     }
@@ -79,23 +85,42 @@ fn numbered_icon(file: &str, index: i32) -> Option<(u32, u32, Vec<u8>)> {
     }
 }
 
+/// The picture the Start menu shows for an app package; it has no icon file of its own.
+unsafe fn start_menu_icon(place: &[u16]) -> Option<(u32, u32, Vec<u8>)> {
+    unsafe {
+        let item: IShellItemImageFactory = SHCreateItemFromParsingName(PCWSTR(place.as_ptr()), None).ok()?;
+        let picture = item.GetImage(SIZE { cx: 32, cy: 32 }, SIIGBF_ICONONLY).ok()?;
+        let out = bitmap_pixels(picture);
+        let _ = DeleteObject(HGDIOBJ(picture.0));
+        let (w, h, mut rgba) = out?;
+        // Its colours are already multiplied by their opacity; an icon's aren't.
+        for p in rgba.as_chunks_mut::<4>().0 {
+            let a = p[3] as u16;
+            for c in &mut p[..3] {
+                *c = (*c as u16 * 255).checked_div(a).unwrap_or(0).min(255) as u8;
+            }
+        }
+        Some((w, h, rgba))
+    }
+}
+
 unsafe fn pixels(icon: HICON) -> Option<(u32, u32, Vec<u8>)> {
     unsafe {
         let mut ii = ICONINFO::default();
         GetIconInfo(icon, &mut ii).ok()?;
-        let free = |ii: &ICONINFO| {
-            let _ = DeleteObject(HGDIOBJ(ii.hbmColor.0));
-            let _ = DeleteObject(HGDIOBJ(ii.hbmMask.0));
-        };
-        if ii.hbmColor.is_invalid() {
-            free(&ii);
-            return None;
-        }
+        let out = if ii.hbmColor.is_invalid() { None } else { bitmap_pixels(ii.hbmColor) };
+        let _ = DeleteObject(HGDIOBJ(ii.hbmColor.0));
+        let _ = DeleteObject(HGDIOBJ(ii.hbmMask.0));
+        out
+    }
+}
+
+unsafe fn bitmap_pixels(bitmap: HBITMAP) -> Option<(u32, u32, Vec<u8>)> {
+    unsafe {
         let mut bm = BITMAP::default();
-        GetObjectW(HGDIOBJ(ii.hbmColor.0), std::mem::size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as *mut _));
+        GetObjectW(HGDIOBJ(bitmap.0), std::mem::size_of::<BITMAP>() as i32, Some(&mut bm as *mut _ as *mut _));
         let (w, h) = (bm.bmWidth.max(0) as u32, bm.bmHeight.max(0) as u32);
         if w == 0 || h == 0 || w > 256 || h > 256 {
-            free(&ii);
             return None;
         }
         let mut bi = BITMAPINFO {
@@ -112,9 +137,8 @@ unsafe fn pixels(icon: HICON) -> Option<(u32, u32, Vec<u8>)> {
         };
         let mut bgra = vec![0u8; (w * h * 4) as usize];
         let dc = CreateCompatibleDC(None);
-        let got = GetDIBits(dc, ii.hbmColor, 0, h, Some(bgra.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
+        let got = GetDIBits(dc, bitmap, 0, h, Some(bgra.as_mut_ptr() as *mut _), &mut bi, DIB_RGB_COLORS);
         let _ = DeleteDC(dc);
-        free(&ii);
         if got == 0 {
             return None;
         }

@@ -1,4 +1,5 @@
-//! Apps that start with the OS: Windows Run keys and Startup folders (as Task Manager shows them),
+//! Apps that start with the OS: Windows Run keys, Startup folders and Store apps (as Task Manager
+//! shows them),
 //! XDG autostart on Linux, Login Items and LaunchAgents on macOS. The platform crate reads and
 //! toggles them; the Startup apps page shows them.
 use crate::actions::ActionError;
@@ -38,6 +39,8 @@ pub struct StartupItem {
     /// What starts: the registry command, or the shortcut's target with its arguments.
     pub command: String,
     pub program: Option<std::path::PathBuf>,
+    /// Where its icon is when that isn't `program`, in the form the platform's `exe_icon` takes.
+    pub icon: Option<std::path::PathBuf>,
     /// From the program's version information.
     pub publisher: Option<String>,
     /// The program's own name ("Discord"), from its version information; entry names are often

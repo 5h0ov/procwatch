@@ -1,5 +1,5 @@
 //! Installed apps: name, publisher, version, install date, size, and their own uninstaller.
-//! Windows: the Uninstall registry keys (what "Apps & features" lists for desktop apps).
+//! Windows: the Uninstall registry keys and the app packages (Store apps), as Settings lists them.
 use crate::actions::ActionError;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -10,6 +10,8 @@ pub enum InstallScope {
     Machine32,
     /// Only for this user.
     User,
+    /// Only for this user, from the system's app store.
+    Store,
 }
 
 impl InstallScope {
@@ -17,8 +19,18 @@ impl InstallScope {
         match self {
             InstallScope::Machine | InstallScope::Machine32 => "All users",
             InstallScope::User => "You",
+            InstallScope::Store => "You (Store)",
         }
     }
+}
+
+/// How an app is removed.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Uninstall {
+    /// By running its own uninstaller, which asks its own questions.
+    Command(String),
+    /// By the system, which removes the package with this id without asking anything.
+    Package(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -30,8 +42,7 @@ pub struct InstalledApp {
     pub install_date: Option<String>,
     /// As the installer reported it (often missing or approximate).
     pub size_bytes: Option<u64>,
-    /// The app's own uninstall command.
-    pub uninstall: Option<String>,
+    pub uninstall: Option<Uninstall>,
     /// Where its icon is, in the form the platform's `exe_icon` takes.
     pub icon: Option<std::path::PathBuf>,
     pub scope: InstallScope,
@@ -40,7 +51,8 @@ pub struct InstalledApp {
 pub trait InstalledSource: Send {
     fn list(&mut self) -> Result<Vec<InstalledApp>, ActionError>;
 
-    /// Starts the app's own uninstaller (it asks its own questions).
+    /// Starts the app's own uninstaller, or has the system remove its package. Blocks while a
+    /// permission prompt is up or a package is being removed: call off the UI thread.
     fn uninstall(&self, _app: &InstalledApp) -> Result<(), ActionError> {
         Err(ActionError::Unsupported)
     }

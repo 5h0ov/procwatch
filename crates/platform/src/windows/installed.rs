@@ -1,8 +1,8 @@
-//! Installed desktop apps from the Uninstall registry keys, filtered the way "Apps & features"
-//! filters them (no system components, updates or sub-entries). Store apps aren't included.
+//! Installed apps: desktop apps from the Uninstall registry keys, filtered the way "Apps & features"
+//! filters them (no system components, updates or sub-entries), and app packages (`packages.rs`).
 use super::registry::{dword, open, subkeys, text, values, wide};
 use procwatch_core::actions::ActionError;
-use procwatch_core::installed::{install_date, split_command, InstallScope, InstalledApp, InstalledSource};
+use procwatch_core::installed::{install_date, split_command, InstallScope, InstalledApp, InstalledSource, Uninstall};
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
@@ -42,7 +42,7 @@ fn read(root: HKEY, path: &str, scope: InstallScope, out: &mut Vec<InstalledApp>
             version: s("DisplayVersion"),
             install_date: s("InstallDate").and_then(|t| install_date(&t)),
             size_bytes: d("EstimatedSize").filter(|&kb| kb > 0).map(|kb| kb as u64 * 1024),
-            uninstall: s("UninstallString"),
+            uninstall: s("UninstallString").map(Uninstall::Command),
             icon: s("DisplayIcon").map(|t| icon_location(&t)).or_else(|| msi_icon(&sub)),
             scope,
         });
@@ -86,15 +86,20 @@ impl InstalledSource for WinInstalled {
         read(HKEY_LOCAL_MACHINE, UNINSTALL, InstallScope::Machine, &mut out);
         read(HKEY_LOCAL_MACHINE, UNINSTALL32, InstallScope::Machine32, &mut out);
         read(HKEY_CURRENT_USER, UNINSTALL, InstallScope::User, &mut out);
-        // Some installers register in both views: keep one of each name + version.
+        super::packages::installed(&mut out);
+        // Some installers register in both views, or as a program and a package: keep one of each
+        // name + version.
         let mut seen = std::collections::HashSet::new();
         out.retain(|a| seen.insert((a.name.to_lowercase(), a.version.clone())));
         Ok(out)
     }
 
     fn uninstall(&self, app: &InstalledApp) -> Result<(), ActionError> {
-        let cmd =
-            expand(app.uninstall.as_deref().ok_or_else(|| ActionError::Other("It has no uninstaller registered.".into()))?);
+        let cmd = match &app.uninstall {
+            None => return Err(ActionError::Other("It has no uninstaller registered.".into())),
+            Some(Uninstall::Package(id)) => return super::packages::remove(id),
+            Some(Uninstall::Command(c)) => expand(c),
+        };
         let (program, args) =
             split_command(&cmd).ok_or_else(|| ActionError::Other("Its uninstall command couldn't be read.".into()))?;
         match std::process::Command::new(&program).raw_arg(&args).spawn() {
