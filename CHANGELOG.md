@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.2.3 (2026-12-31)
+
 ### Added
 - Program icons in every list that names programs: Installed apps, Startup apps, Connections, Users,
   App history, Power, the Recorder and the GPU page.
