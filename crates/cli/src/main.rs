@@ -30,6 +30,7 @@ fn main() {
     };
     match opts.command {
         Command::Help => println!("{}", args::HELP),
+        Command::Version => println!("pw {}", env!("CARGO_PKG_VERSION")),
         Command::End | Command::Priority | Command::Efficiency | Command::Service => {
             std::process::exit(run::action(&opts))
         }

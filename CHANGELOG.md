@@ -12,7 +12,9 @@ _Nothing yet: changes since the last release are listed here until the next one.
 ### Added
 - Program icons in every list that names programs: Installed apps, Startup apps, Connections, Users,
   App history, Power, the Recorder and the GPU page.
-- More works from the keyboard (see [Keyboard shortcuts](docs/keyboard.md)):
+- `pw --version` (or `-V`) shows the version.
+- More works from the keyboard (see
+  [Keyboard shortcuts](https://github.com/5h0ov/procwatch/blob/main/docs/keyboard.md)):
   - Arrow keys, Page Up/Down, Home and End scroll What's new, Settings and anything else that scrolls.
   - With nothing focused, the arrow keys go to the page's list. ↓ in a search box moves into it.
   - Rows can be selected in every table, not only on some pages.

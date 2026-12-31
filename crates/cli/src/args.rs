@@ -31,6 +31,7 @@ OPTIONS
       --tree                           with `end`: its child processes too
   -f, --force                          with `end`: don't ask first
   -h, --help                           this help
+  -V, --version                        pw's version
 
   An action refused for lack of rights asks for administrator permission and tries again.
 
@@ -68,6 +69,7 @@ pub enum Command {
     Efficiency,
     Service,
     Help,
+    Version,
 }
 
 impl Command {
@@ -162,6 +164,7 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
                 "efficiency" => Some(Command::Efficiency),
                 "service" => Some(Command::Service),
                 "help" => Some(Command::Help),
+                "version" => Some(Command::Version),
                 _ => None,
             };
             if let Some(c) = cmd {
@@ -173,6 +176,7 @@ pub fn parse(args: impl Iterator<Item = String>) -> Result<Options, String> {
         }
         match a.as_str() {
             "-h" | "--help" => o.command = Command::Help,
+            "-V" | "--version" => o.command = Command::Version,
             "-i" | "--tui" => o.command = Command::Tui,
             "-s" | "--sort" => {
                 o.sort = match args.next().as_deref() {

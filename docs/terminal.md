@@ -42,6 +42,7 @@
 | `--tree` | With `end`: its child processes too |
 | `-f, --force` | With `end`: don't ask first |
 | `-h, --help` | Help |
+| `-V, --version` | The version of `pw` |
 
 ## Examples
 
