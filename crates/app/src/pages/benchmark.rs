@@ -12,9 +12,9 @@ use std::sync::{Arc, Mutex};
 
 /// Disk test size: big enough to get past drive caches, small enough for a nearly full disk.
 const DISK_BYTES: u64 = 1 << 30;
-/// Internet test sizes.
-const DOWN_BYTES: u64 = 25_000_000;
-const UP_BYTES: u64 = 10_000_000;
+/// The most the internet test moves. It stops after 5 seconds, so only a fast line gets this far.
+const DOWN_BYTES: u64 = 250_000_000;
+const UP_BYTES: u64 = 100_000_000;
 /// Above this CPU use before a run, results will be low and noisy: say so.
 const BUSY_PERCENT: f32 = 20.0;
 
@@ -111,11 +111,11 @@ impl BenchmarkPage {
                         disk(&stage)?.map(|d| format!("Write {} · Read {}", speed(d.write_bps), speed(d.read_bps)))
                     }
                     Kind::Internet => {
-                        stage("Downloading 25 MB", DOWN_BYTES);
+                        stage("Downloading", procwatch_platform::speedtest::PROGRESS_FULL);
                         let d = procwatch_platform::speedtest::download(DOWN_BYTES, &cancel, &progress)
                             .map_err(|e| e.to_string())?;
                         let Some(d) = d else { return Ok(None) };
-                        stage("Uploading 10 MB", UP_BYTES);
+                        stage("Uploading", procwatch_platform::speedtest::PROGRESS_FULL);
                         let u = procwatch_platform::speedtest::upload(UP_BYTES, &cancel, &progress)
                             .map_err(|e| e.to_string())?;
                         u.map(|u| {
@@ -343,8 +343,11 @@ fn describe(k: Kind) -> String {
         Kind::Cpu => "Single- and multi-core scores from a fixed 5-second mixed workload.".into(),
         Kind::Disk => "Writes, reads and deletes a 1 GB file in the chosen folder, past the system cache.".into(),
         Kind::Internet => format!(
-            "Run downloads 25 MB and uploads 10 MB with {}'s public speed test. Nothing else here uses the network.",
-            procwatch_platform::speedtest::host().unwrap_or("a public")
+            "Run downloads then uploads for 5 seconds each with {}'s public speed test, up to {} MB and {} MB. \
+             Nothing else here uses the network.",
+            procwatch_platform::speedtest::host().unwrap_or("a public"),
+            DOWN_BYTES / 1_000_000,
+            UP_BYTES / 1_000_000
         ),
         Kind::Overall => "CPU and disk combined. Comparable only within this version of procwatch.".into(),
     }

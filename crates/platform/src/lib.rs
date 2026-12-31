@@ -422,24 +422,27 @@ pub mod speedtest {
         None
     }
 
-    /// Bits per second downloading `bytes`; `Ok(None)` when cancelled.
-    pub fn download(bytes: u64, cancel: &AtomicBool, progress: &AtomicU64) -> Result<Option<f64>, ActionError> {
+    /// What `progress` counts up to.
+    pub const PROGRESS_FULL: u64 = 1000;
+
+    /// Bits per second downloading for a few seconds, at most `limit` bytes; `Ok(None)` when cancelled.
+    pub fn download(limit: u64, cancel: &AtomicBool, progress: &AtomicU64) -> Result<Option<f64>, ActionError> {
         #[cfg(windows)]
-        return crate::os::speedtest::download(bytes, cancel, progress);
+        return crate::os::speedtest::download(limit, cancel, progress);
         #[cfg(not(windows))]
         {
-            let _ = (bytes, cancel, progress);
+            let _ = (limit, cancel, progress);
             Err(ActionError::Unsupported)
         }
     }
 
-    /// Bits per second uploading `bytes`; `Ok(None)` when cancelled.
-    pub fn upload(bytes: u64, cancel: &AtomicBool, progress: &AtomicU64) -> Result<Option<f64>, ActionError> {
+    /// Bits per second uploading, as `download`.
+    pub fn upload(limit: u64, cancel: &AtomicBool, progress: &AtomicU64) -> Result<Option<f64>, ActionError> {
         #[cfg(windows)]
-        return crate::os::speedtest::upload(bytes, cancel, progress);
+        return crate::os::speedtest::upload(limit, cancel, progress);
         #[cfg(not(windows))]
         {
-            let _ = (bytes, cancel, progress);
+            let _ = (limit, cancel, progress);
             Err(ActionError::Unsupported)
         }
     }

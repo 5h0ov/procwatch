@@ -73,8 +73,9 @@ isn't counted. How long it's kept is set in Settings.
 - **CPU**: single-core and multi-core scores from a fixed 5-second workload.
 - **Disk**: writes then reads a 1 GB file in a folder you choose, past the system cache, then
   deletes it.
-- **Internet**: downloads 25 MB and uploads 10 MB with a public speed test, only when you click
-  Run.
+- **Internet**: downloads, then uploads, for 5 seconds each with a public speed test, only when you
+  click Run. It uses four connections and moves at most 250 MB down and 100 MB up; a slow line moves
+  much less.
 - **Overall**: a combined CPU and disk score.
 
 Each test keeps a history with the date, result and a note you can add. Scores are comparable

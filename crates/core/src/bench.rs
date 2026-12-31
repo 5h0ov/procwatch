@@ -189,6 +189,58 @@ pub fn disk(
     result
 }
 
+/// How long each direction of the internet test runs, unless `Transfer`'s limit comes first.
+pub const TRANSFER_RUN: Duration = Duration::from_secs(5);
+/// Connections start slowly and speed up; what arrives before this isn't measured.
+const TRANSFER_WARM_UP: Duration = Duration::from_secs(1);
+
+/// Measures an internet transfer shared by several connections: runs for `TRANSFER_RUN` or until
+/// `limit` bytes, whichever is first, and leaves out the start, while the connections are still
+/// speeding up. A fixed amount of data is over before a fast line reaches its speed.
+pub struct Transfer {
+    limit: u64,
+    bytes: u64,
+    start: Option<Instant>,
+    /// When measuring began, and the bytes already moved by then.
+    warm: Option<(Instant, u64)>,
+    last: Option<Instant>,
+}
+
+impl Transfer {
+    pub fn new(limit: u64) -> Self {
+        Self { limit, bytes: 0, start: None, warm: None, last: None }
+    }
+
+    /// Counts `n` more bytes that finished moving at `now`. False when the test is over.
+    pub fn add(&mut self, n: u64, now: Instant) -> bool {
+        let start = *self.start.get_or_insert(now);
+        self.bytes += n;
+        self.last = Some(now);
+        let ran = now.saturating_duration_since(start);
+        // A very fast line reaches the limit within the warm-up time: measure its last three quarters.
+        if self.warm.is_none() && (ran >= TRANSFER_WARM_UP || self.bytes >= self.limit / 4) {
+            self.warm = Some((now, self.bytes));
+        }
+        ran < TRANSFER_RUN && self.bytes < self.limit
+    }
+
+    /// How far along the test is, 0 to 1.
+    pub fn done(&self) -> f64 {
+        let ran = match (self.start, self.last) {
+            (Some(a), Some(b)) => b.saturating_duration_since(a).as_secs_f64(),
+            _ => 0.0,
+        };
+        (ran / TRANSFER_RUN.as_secs_f64()).max(self.bytes as f64 / self.limit as f64).min(1.0)
+    }
+
+    /// Bits per second once up to speed; `None` when too little moved to tell.
+    pub fn bits_per_second(&self) -> Option<f64> {
+        let (from, before) = self.warm?;
+        let secs = self.last?.saturating_duration_since(from).as_secs_f64();
+        (secs > 0.0 && self.bytes > before).then(|| (self.bytes - before) as f64 * 8.0 / secs)
+    }
+}
+
 /// Reference values for the overall score: the same reference laptop (plugged in; disk = an
 /// external USB SSD) scores 1000.
 pub const REF_CPU_SINGLE: f64 = 1000.0;
@@ -268,6 +320,30 @@ mod tests {
         let r2 = DiskResult { write_bps: 2.0 * REF_DISK_WRITE, read_bps: 2.0 * REF_DISK_READ };
         assert!((overall(2.0 * REF_CPU_SINGLE, 2.0 * REF_CPU_MULTI, r2) - 2000.0).abs() < 1e-6);
         assert!((overall(16.0 * REF_CPU_SINGLE, REF_CPU_MULTI, r) - 2000.0).abs() < 1e-6);
+    }
+
+    // The test read low on fast lines: it moved 25 MB and counted the slow start, which on a fast
+    // line is most of it. Also catches a slow line being made to move the whole limit.
+    #[test]
+    fn transfer_leaves_out_the_slow_start() {
+        // `rate(ms)` bytes each millisecond until the test ends: speed in Mbps, and bytes moved.
+        let run = |limit: u64, rate: fn(u64) -> u64| {
+            let (mut t, start) = (Transfer::new(limit), Instant::now());
+            let mut ms = 0;
+            while t.add(rate(ms), start + Duration::from_millis(ms)) {
+                ms += 1;
+            }
+            (t.bits_per_second().unwrap() / 1e6, t.bytes)
+        };
+        // 400 Mbps after a second at a tenth of that.
+        let (mbps, _) = run(250_000_000, |ms| if ms < 1000 { 5_000 } else { 50_000 });
+        assert!((mbps - 400.0).abs() < 1.0, "{mbps}");
+        // 8 Gbps after a slow 50 ms: at the limit long before a second is up.
+        let (mbps, _) = run(250_000_000, |ms| if ms < 50 { 100_000 } else { 1_000_000 });
+        assert!((mbps - 8000.0).abs() < 50.0, "{mbps}");
+        // 8 Mbps: stops on time, after about 5 MB.
+        let (mbps, bytes) = run(250_000_000, |_| 1_000);
+        assert!((mbps - 8.0).abs() < 0.1 && bytes < 6_000_000, "{mbps} {bytes}");
     }
 
     // A cancelled (or finished) run must not leave a gigabyte file behind.
