@@ -61,6 +61,19 @@ fn corrupt_file_gives_defaults_and_backup() {
     assert_eq!(fs::read_to_string(bak).unwrap(), "this is = = not toml [[[");
 }
 
+// Settings that can't be read, or were removed, must not bring back the 30-day limit: the next start
+// would delete all older history.
+#[test]
+fn unreadable_or_removed_settings_keep_all_history() {
+    let p = tmp("unreadable");
+    fs::write(&p, [0xff, 0xfe, 0x00]).unwrap(); // not text, so reading it fails
+    assert_eq!(load(&p).history_days, 0);
+    fs::remove_file(&p).unwrap();
+    assert_eq!(load(&p).history_days, 30, "new install");
+    fs::create_dir(p.with_file_name("history")).unwrap();
+    assert_eq!(load(&p).history_days, 0, "removed");
+}
+
 // Files from older or newer versions must load; catches a missing `#[serde(default)]` or a
 // strict "deny unknown fields" throwing away the whole file.
 #[test]

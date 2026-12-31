@@ -39,20 +39,31 @@ pub struct AppHistory {
 
 impl AppHistory {
     /// Loads the last `keep_days` days from `dir` and deletes older files. `0` keeps every day.
+    /// The newest `keep_days` files are never deleted, however old they look: a PC whose clock is
+    /// wrong (years ahead after its battery died) would otherwise lose everything.
     pub fn load(dir: &Path, keep_days: usize, today: &str) -> Self {
         let mut days = BTreeMap::new();
         let oldest = oldest_kept(today, keep_days);
-        if let Ok(entries) = std::fs::read_dir(dir) {
-            for e in entries.flatten() {
+        let mut files: Vec<(String, PathBuf)> = std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|e| {
                 let name = e.file_name().to_string_lossy().into_owned();
-                let Some(date) = name.strip_prefix("apps-").and_then(|n| n.strip_suffix(".json")) else { continue };
-                if keep_days > 0 && date < oldest.as_str() {
-                    let _ = std::fs::remove_file(e.path());
-                    continue;
+                let date = name.strip_prefix("apps-")?.strip_suffix(".json")?;
+                Some((date.to_string(), e.path()))
+            })
+            .collect();
+        files.sort_by(|a, b| b.0.cmp(&a.0)); // newest first
+        for (i, (date, path)) in files.into_iter().enumerate() {
+            if keep_days > 0 && date < oldest {
+                if i >= keep_days {
+                    let _ = std::fs::remove_file(path);
                 }
-                if let Some(apps) = std::fs::read_to_string(e.path()).ok().and_then(|t| serde_json::from_str(&t).ok()) {
-                    days.insert(date.to_string(), apps);
-                }
+                continue;
+            }
+            if let Some(apps) = std::fs::read_to_string(path).ok().and_then(|t| serde_json::from_str(&t).ok()) {
+                days.insert(date, apps);
             }
         }
         Self { dir: dir.to_path_buf(), keep_days, days, last: None, dirty: Default::default() }
@@ -223,22 +234,33 @@ mod tests {
         assert!((v[0].1.energy_wh - 0.004).abs() < 1e-9);
     }
 
-    // Catches history lost on restart (file not read back) and day files piling up forever.
+    // A clock years ahead made every day look too old, and starting procwatch then deleted all of
+    // them. Also catches day files piling up forever.
     #[test]
-    fn survives_restart_and_drops_old_days() {
-        let d = dir("persist");
+    fn a_wrong_clock_deletes_nothing_and_old_days_go() {
+        let d = dir("clock");
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(
-            d.join("apps-2026-08-01.json"),
-            r#"{"old.exe":{"cpu_seconds":1,"energy_wh":1,"read_bytes":0,"write_bytes":0}}"#,
-        )
-        .unwrap();
+        for day in 1..=10 {
+            std::fs::write(d.join(format!("apps-2026-10-{day:02}.json")), "{}").unwrap();
+        }
+        let left = || std::fs::read_dir(&d).unwrap().count();
+        AppHistory::load(&d, 10, "2031-01-01");
+        assert_eq!(left(), 10, "clock years ahead");
+        AppHistory::load(&d, 7, "2026-10-10");
+        assert_eq!(left(), 7, "older than 7 days");
+        assert!(!d.join("apps-2026-10-03.json").exists() && d.join("apps-2026-10-04.json").exists());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    // Catches history lost on restart (file not read back).
+    #[test]
+    fn survives_restart() {
+        let d = dir("persist");
         let mut h = AppHistory::load(&d, 30, "2026-10-26");
         let t = Instant::now();
         h.add(&snap(t, &[]), "2026-10-26");
         h.add(&snap(t + Duration::from_secs(1), &[("code.exe", 50.0, 10.0)]), "2026-10-26");
         h.save();
-        assert!(!d.join("apps-2026-08-01.json").exists(), "older than 30 days is deleted");
         let again = AppHistory::load(&d, 30, "2026-10-26");
         let v = again.totals("2026-10-26", 30);
         assert_eq!(v[0].0, "code.exe");

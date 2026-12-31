@@ -276,7 +276,22 @@ impl Default for Settings {
 }
 
 pub fn load(path: &Path) -> Settings {
-    let Ok(text) = std::fs::read_to_string(path) else { return Settings::default() };
+    // Defaults for when the user's own settings can't be known. How long to keep history is unknown
+    // then too, and days past the limit are deleted: keep all.
+    let unknown = || Settings { history_days: 0, ..Settings::default() };
+    let text = match std::fs::read_to_string(path) {
+        Ok(text) => text,
+        // A new install, unless there's history: then the file was removed.
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return if path.with_file_name("history").exists() { unknown() } else { Settings::default() };
+        }
+        // Locked by another program, no access, not text.
+        Err(e) => {
+            eprintln!("procwatch: couldn't read the settings file ({e}); using defaults");
+            let _ = std::fs::copy(path, path.with_extension("toml.bak"));
+            return unknown();
+        }
+    };
     match toml::from_str::<Settings>(&text) {
         Ok(mut s) => {
             s.refresh_ms = s.refresh_ms.clamp(REFRESH_CHOICES_MS[0], REFRESH_CHOICES_MS[3]);
@@ -290,8 +305,7 @@ pub fn load(path: &Path) -> Settings {
         Err(e) => {
             eprintln!("procwatch: settings file unreadable ({e}); using defaults");
             let _ = std::fs::rename(path, path.with_extension("toml.bak"));
-            // How long to keep history is unknown now, and days past the limit are deleted: keep all.
-            Settings { history_days: 0, ..Settings::default() }
+            unknown()
         }
     }
 }

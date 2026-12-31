@@ -11,6 +11,8 @@ What changed in each release. Downloads are on the
   is back. The GPU page's process list and Sensors do the same when a narrow card hides a column.
 - With the pointer over the process list while procwatch starts, the list no longer stays in the order
   of its first, incomplete reading.
+- App history older than 30 days could still be deleted when the settings file was locked or missing,
+  or when the PC's clock was wrong.
 - Coming back to procwatch from the tray or another page with the pointer over the process list no
   longer keeps the old order.
 - Changing the process list's columns without administrator no longer moves Network to the end.
