@@ -92,7 +92,11 @@ impl ProcessList {
         let snap = paused.as_ref().unwrap_or(live);
         ui.add_space(6.0);
 
-        self.refresh_cache(snap, s);
+        // A saved column this session can't fill (Network without administrator) is hidden, not
+        // forgotten: it comes back when procwatch next runs elevated.
+        let cols: Vec<Column> = s.columns.iter().copied().filter(|c| columns::available(*c)).collect();
+        let sort = columns::shown_sort(s.sort, &cols);
+        self.refresh_cache(snap, s, sort);
         let cache = self.cache.as_ref().expect("cache filled");
         // Searching doesn't expand anything: matching apps stay at the top level, best first,
         // and open like any other row to show the matches inside.
@@ -108,10 +112,6 @@ impl ProcessList {
             action = k.action;
         }
 
-        // A saved column this session can't fill (Network without administrator) is hidden, not
-        // forgotten: it comes back when procwatch next runs elevated.
-        let cols: Vec<Column> = s.columns.iter().copied().filter(|c| columns::available(*c)).collect();
-        let hidden: Vec<Column> = s.columns.iter().copied().filter(|c| !columns::available(*c)).collect();
         let mut toggle: Option<Pid> = None;
         let mut menu_expand: Option<(Vec<Pid>, bool)> = None;
         let mut row_clicked = false;
@@ -164,7 +164,7 @@ impl ProcessList {
                         for c in &cols {
                             h.col(|ui| {
                                 let k = columns::sort_key(*c);
-                                let dir = (s.sort.0 == k).then_some(s.sort.1);
+                                let dir = (sort.0 == k).then_some(sort.1);
                                 let r = crate::widgets::columns::header(
                                     ui,
                                     columns::header(*c),
@@ -182,7 +182,7 @@ impl ProcessList {
                                 };
                                 drag.track(&r);
                                 if r.clicked() {
-                                    new_sort = Some(columns::next_sort(s.sort, k));
+                                    new_sort = Some(columns::next_sort(sort, k));
                                 }
                                 // Stays open while ticking columns; a click outside closes it.
                                 egui::Popup::context_menu(&r)
@@ -269,8 +269,8 @@ impl ProcessList {
         if let Some(ns) = new_sort {
             s.sort = ns;
         }
-        if let Some(mut c) = new_columns {
-            c.extend(hidden);
+        if let Some(c) = new_columns {
+            let c = columns::with_unavailable(c, &s.columns);
             if c != s.columns {
                 self.column_history.push(std::mem::replace(&mut s.columns, c));
             }

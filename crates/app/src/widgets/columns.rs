@@ -282,6 +282,16 @@ impl SortState {
     pub fn dir(self, c: usize) -> Option<SortDir> {
         (self.col == c).then_some(if self.asc { SortDir::Asc } else { SortDir::Desc })
     }
+
+    /// This sort, or `default` while its column is hidden (`shown` is false: a narrow card), so rows
+    /// are never in an order no header explains. It comes back with the column.
+    pub fn while_shown(self, shown: bool, default: SortState) -> SortState {
+        if shown {
+            self
+        } else {
+            default
+        }
+    }
 }
 
 /// Sorts by table, for this session only (not saved: a fresh start shows each table's default).

@@ -5,7 +5,11 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
-_Nothing yet: changes since the last release are listed here until the next one._
+### Fixed
+- The process list was in no particular order after sorting by Network and restarting without
+  administrator, or after hiding the column it was sorted by. It now sorts by CPU until that column
+  is back. The GPU page's process list and Sensors do the same when a narrow card hides a column.
+- Changing the process list's columns without administrator no longer moves Network to the end.
 
 ## 0.2.2 (2026-12-30)
 

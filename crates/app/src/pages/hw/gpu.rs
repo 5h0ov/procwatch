@@ -121,7 +121,10 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
             const KEY: &str = "hw:gpu-processes";
             // The 15 busiest, busiest first; other sorts reorder those 15 (or, by memory, pick the
             // 15 biggest).
-            let sort = columns::sort(KEY, columns::SortState { col: 1, asc: false });
+            let show_memory = ui.available_width() >= 232.0;
+            let default = columns::SortState { col: 1, asc: false };
+            let sort = columns::sort(KEY, default);
+            let sort = sort.while_shown(show_memory || sort.col != 2, default);
             if sort.col == 2 {
                 users.sort_by(|a, b| columns::by(memory(a), memory(b), sort.asc));
             }
@@ -136,7 +139,7 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
                 columns::Col::text("Process", Column::remainder().at_least(70.0).clip(true)),
                 columns::Col::num("GPU", Column::initial(56.0).at_least(52.0)),
                 // Left out of a card too narrow for it, rather than cut off.
-                columns::Col::num("Memory", Column::initial(76.0).at_least(70.0)).shown(ui.available_width() >= 232.0),
+                columns::Col::num("Memory", Column::initial(76.0).at_least(70.0)).shown(show_memory),
             ];
             let cell = |ui: &mut Ui, r: usize, c: usize| {
                 let (name, u) = &rows[r];

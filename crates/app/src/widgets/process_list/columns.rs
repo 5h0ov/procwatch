@@ -181,6 +181,24 @@ pub(super) fn next_sort(current: (SortKey, SortDir), k: SortKey) -> (SortKey, So
     }
 }
 
+/// The sort to use with `shown` on screen: the saved one, unless its column isn't there (Network
+/// without administrator, or a column the user hid). Then the default, or by name where that column
+/// is hidden too. The saved sort isn't changed, so it comes back with its column.
+pub(super) fn shown_sort(saved: (SortKey, SortDir), shown: &[Column]) -> (SortKey, SortDir) {
+    let on_screen = |s: &(SortKey, SortDir)| shown.iter().any(|c| sort_key(*c) == s.0);
+    let default = procwatch_core::settings::Settings::default().sort;
+    [saved, default].into_iter().find(on_screen).unwrap_or((SortKey::Name, SortDir::Asc))
+}
+
+/// The saved columns after a change to the ones on screen: those this session can't show keep their
+/// places, instead of moving to the end.
+pub(super) fn with_unavailable(mut changed: Vec<Column>, saved: &[Column]) -> Vec<Column> {
+    for (i, c) in saved.iter().enumerate().filter(|(_, c)| !available(**c)) {
+        changed.insert(i.min(changed.len()), *c);
+    }
+    changed
+}
+
 /// Right-aligned headers for number columns, so the header sits over its numbers.
 pub(super) fn numeric(c: Column) -> bool {
     !matches!(
@@ -258,8 +276,19 @@ pub(super) fn column_total(c: Column, snap: &Snapshot) -> Option<String> {
 }
 
 #[cfg(test)]
-mod fit_tests {
-    use super::fit;
+mod tests {
+    use super::*;
+
+    // Sorted by Network as administrator, then restarted without: the column was hidden but still
+    // sorted by, so every row tied and the list was in no order, with no arrow on any header.
+    #[test]
+    fn never_sorted_by_a_column_that_is_not_shown() {
+        let network = (SortKey::Network, SortDir::Asc);
+        let cpu = (SortKey::Cpu, SortDir::Desc);
+        assert_eq!(shown_sort(network, &[Column::Name, Column::Cpu, Column::Network]), network);
+        assert_eq!(shown_sort(network, &[Column::Name, Column::Cpu]), cpu);
+        assert_eq!(shown_sort(network, &[Column::Name, Column::Memory]), (SortKey::Name, SortDir::Asc));
+    }
 
     // Shrinking the window must stop at the minimums (then the table scrolls) instead of squeezing
     // columns unreadably; growing it must fill the width (no gap at the end) through the text

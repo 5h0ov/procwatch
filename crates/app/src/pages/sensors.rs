@@ -250,7 +250,9 @@ fn table(
     let range = |x: &Reading| extremes.get(&x.id).map_or((None, None), |&(a, b)| (Some(a), Some(b)));
     // Until a header is clicked, the readings keep their natural order (package first, then cores
     // in number order), which no column sort reproduces. `usize::MAX` = no column.
-    let sort = columns::sort(&key, columns::SortState { col: usize::MAX, asc: true });
+    let natural = columns::SortState { col: usize::MAX, asc: true };
+    let sort = columns::sort(&key, natural);
+    let sort = sort.while_shown(show_extremes || !matches!(sort.col, 2 | 3), natural);
     let mut rows: Vec<&Reading> = readings.iter().collect();
     if sort.col < 4 {
         rows.sort_by(|a, b| match sort.col {
