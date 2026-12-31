@@ -118,22 +118,14 @@ mod usb_health;
 mod users;
 pub use hardware::hardware_source;
 
-/// The usable part of the primary screen (without the taskbar), in physical pixels: [x, y, w, h].
-pub fn work_area() -> Option<[f32; 4]> {
-    use windows::Win32::Foundation::RECT;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        SystemParametersInfoW, SPI_GETWORKAREA, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
-    };
-    let mut r = RECT::default();
-    unsafe {
-        SystemParametersInfoW(
-            SPI_GETWORKAREA,
-            0,
-            Some(&mut r as *mut _ as *mut _),
-            SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0),
-        )
-    }
-    .ok()?;
+/// The usable part (without the taskbar) of the screen `at` is on, else the primary one: [x, y, w, h].
+pub fn work_area(at: [f32; 2]) -> Option<[f32; 4]> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTOPRIMARY};
+    let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+    let at = POINT { x: at[0] as i32, y: at[1] as i32 };
+    unsafe { GetMonitorInfoW(MonitorFromPoint(at, MONITOR_DEFAULTTOPRIMARY), &mut info) }.ok().ok()?;
+    let r = info.rcWork;
     Some([r.left as f32, r.top as f32, (r.right - r.left) as f32, (r.bottom - r.top) as f32])
 }
 

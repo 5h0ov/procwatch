@@ -14,9 +14,14 @@ impl App {
             ctx.request_repaint();
             return;
         };
-        // Centre in the usable area (above the taskbar), not the whole screen.
+        // Centre in the usable area (above the taskbar), not the whole screen. The screen the window
+        // was last on, while it's still connected.
         let ppp = ctx.pixels_per_point();
-        let area = procwatch_platform::work_area()
+        let middle = match (self.settings.window_pos, self.settings.window_size) {
+            (Some([x, y]), Some([w, h])) => [(x + w / 2.0) * ppp, (y + h / 2.0) * ppp],
+            _ => [0.0, 0.0],
+        };
+        let area = procwatch_platform::work_area(middle)
             .map(|[x, y, w, h]| egui::Rect::from_min_size(egui::pos2(x, y) / ppp, egui::vec2(w, h) / ppp))
             .unwrap_or(egui::Rect::from_min_size(egui::Pos2::ZERO, monitor));
         // Title bar and borders: outer size minus inner size (known even while hidden).

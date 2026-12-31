@@ -17,6 +17,7 @@ What changed in each release. Downloads are on the
   longer keeps the old order.
 - If a selected process ends and a new one gets its number (PID), the new one is no longer selected in
   its place, where Delete would have ended it.
+- With two monitors, procwatch reopens on the one it was closed on.
 - Changing the process list's columns without administrator no longer moves Network to the end.
 
 ## 0.2.2 (2026-12-30)

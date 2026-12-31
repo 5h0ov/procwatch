@@ -56,9 +56,10 @@ pub fn uncached_io(opts: &mut std::fs::OpenOptions, access: procwatch_core::benc
     os::uncached_io(opts, access)
 }
 
-/// Usable screen area (excluding taskbars/docks) in physical pixels: [x, y, w, h].
-pub fn work_area() -> Option<[f32; 4]> {
-    os::work_area()
+/// Usable area (excluding taskbars/docks) of the screen that `at` is on, or of the primary one when
+/// it's on none (that screen was unplugged). All in physical pixels: [x, y, w, h].
+pub fn work_area(at: [f32; 2]) -> Option<[f32; 4]> {
+    os::work_area(at)
 }
 
 /// Devices and sensors. Setting up the readers can take over a second (vendor libraries, driver

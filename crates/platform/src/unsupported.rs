@@ -64,7 +64,7 @@ pub fn hardware_source() -> Box<dyn procwatch_core::source::HardwareSource> {
     Box::new(Unsupported)
 }
 
-pub fn work_area() -> Option<[f32; 4]> {
+pub fn work_area(_at: [f32; 2]) -> Option<[f32; 4]> {
     None
 }
 
