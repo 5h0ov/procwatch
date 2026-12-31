@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use windows::core::{w, PCWSTR, PWSTR};
+use windows::Win32::Foundation::ERROR_ELEVATION_REQUIRED;
 use windows::Win32::System::ApplicationInstallationAndServicing::MsiGetProductInfoW;
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 
@@ -51,7 +52,12 @@ fn read(root: HKEY, path: &str, scope: InstallScope, out: &mut Vec<InstalledApp>
 /// `"%ProgramFiles%\App\app.exe",0` without its quotes and variables, as `exe_icon` takes it. Some
 /// installers write `/` for `\`, which the icon calls don't take.
 fn icon_location(raw: &str) -> PathBuf {
-    procwatch_core::startup::expand(raw.replace('"', "").replace('/', "\\").trim(), |v| std::env::var(v).ok()).into()
+    expand(raw.replace('"', "").replace('/', "\\").trim()).into()
+}
+
+/// `text` with its `%VAR%`s filled in.
+fn expand(text: &str) -> String {
+    procwatch_core::startup::expand(text, |v| std::env::var(v).ok())
 }
 
 /// The icon Windows Installer keeps for a product (`{GUID}`, which is also its registry key's name).
@@ -88,14 +94,16 @@ impl InstalledSource for WinInstalled {
 
     fn uninstall(&self, app: &InstalledApp) -> Result<(), ActionError> {
         let cmd =
-            app.uninstall.as_deref().ok_or_else(|| ActionError::Other("It has no uninstaller registered.".into()))?;
+            expand(app.uninstall.as_deref().ok_or_else(|| ActionError::Other("It has no uninstaller registered.".into()))?);
         let (program, args) =
-            split_command(cmd).ok_or_else(|| ActionError::Other("Its uninstall command couldn't be read.".into()))?;
-        // The uninstaller asks for administrator rights itself when it needs them.
-        std::process::Command::new(&program)
-            .raw_arg(&args)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| ActionError::Other(format!("Couldn't start {program}: {e}")))
+            split_command(&cmd).ok_or_else(|| ActionError::Other("Its uninstall command couldn't be read.".into()))?;
+        match std::process::Command::new(&program).raw_arg(&args).spawn() {
+            Ok(_) => Ok(()),
+            // Many uninstallers only run as administrator, and a plain start never asks for that.
+            Err(e) if e.raw_os_error() == Some(ERROR_ELEVATION_REQUIRED.0 as i32) => {
+                super::elevation::start_as_admin(&program, &args)
+            }
+            Err(e) => Err(ActionError::Other(format!("Couldn't start {program}: {e}"))),
+        }
     }
 }

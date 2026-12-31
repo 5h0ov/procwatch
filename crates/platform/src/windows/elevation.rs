@@ -67,11 +67,22 @@ fn quote(a: &str) -> String {
     out
 }
 
+/// Starts this program again as administrator.
 fn launch(args: &[&str], show: i32, wait: bool) -> Result<Option<u32>, ActionError> {
     let exe = std::env::current_exe().map_err(|e| ActionError::Other(e.to_string()))?;
-    let exe: Vec<u16> = exe.as_os_str().to_string_lossy().encode_utf16().chain([0]).collect();
-    let params: Vec<u16> =
-        args.iter().map(|a| quote(a)).collect::<Vec<_>>().join(" ").encode_utf16().chain([0]).collect();
+    let params = args.iter().map(|a| quote(a)).collect::<Vec<_>>().join(" ");
+    run_as_admin(&exe.to_string_lossy(), &params, show, wait)
+}
+
+/// Starts another program as administrator, after Windows' permission prompt. `params` is passed on
+/// as it is.
+pub(super) fn start_as_admin(program: &str, params: &str) -> Result<(), ActionError> {
+    run_as_admin(program, params, SW_SHOWNORMAL.0, false).map(|_| ())
+}
+
+fn run_as_admin(program: &str, params: &str, show: i32, wait: bool) -> Result<Option<u32>, ActionError> {
+    let exe: Vec<u16> = program.encode_utf16().chain([0]).collect();
+    let params: Vec<u16> = params.encode_utf16().chain([0]).collect();
     let mut info = SHELLEXECUTEINFOW {
         cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
         fMask: SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC,
