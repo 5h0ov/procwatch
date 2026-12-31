@@ -9,6 +9,10 @@ What changed in each release. Downloads are on the
 - The process list was in no particular order after sorting by Network and restarting without
   administrator, or after hiding the column it was sorted by. It now sorts by CPU until that column
   is back. The GPU page's process list and Sensors do the same when a narrow card hides a column.
+- With the pointer over the process list while procwatch starts, the list no longer stays in the order
+  of its first, incomplete reading.
+- Coming back to procwatch from the tray or another page with the pointer over the process list no
+  longer keeps the old order.
 - Changing the process list's columns without administrator no longer moves Network to the end.
 
 ## 0.2.2 (2026-12-30)

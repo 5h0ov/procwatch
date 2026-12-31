@@ -22,6 +22,11 @@ use std::collections::HashSet;
 
 const ROW_H: f32 = 24.0;
 
+/// Readings before the order can be held. The first one after start covers a moment too short to
+/// rank by, and some columns (GPU, Network) have no values yet: held from there, the list stayed in
+/// that order for as long as the pointer was over it.
+const SETTLED: u8 = 3;
+
 /// The process list's focus id (one Tab stop for the whole list).
 const LIST_FOCUS: &str = "process-list-focus";
 
@@ -46,6 +51,8 @@ pub struct ProcessList {
     paused: Option<Snapshot>,
     /// Pointer over the list: keep the row order still (values keep updating) so rows don't move away.
     hovering: bool,
+    /// Readings sorted so far, up to `SETTLED`.
+    readings: u8,
     /// Rebuilt only when the snapshot or a view option changes, not every frame.
     cache: Option<cache::Cache>,
     /// Column sets before each change, for Ctrl+Z / Ctrl+Y.
@@ -76,7 +83,7 @@ impl ProcessList {
                 let count = format!("{n} processes");
                 let texts = if self.paused.is_some() {
                     vec![format!("Paused · {count}"), count]
-                } else if self.hovering {
+                } else if self.hovering && self.readings >= SETTLED {
                     let long = format!("Order held while the pointer is here · {count}");
                     vec![long, format!("Order held · {count}"), count]
                 } else {
