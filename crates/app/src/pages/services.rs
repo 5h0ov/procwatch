@@ -195,7 +195,7 @@ impl ServicesPage {
                 0 => (s.display_name.as_str(), p.text),
                 1 => (s.name.as_str(), p.muted),
                 2 if busy.contains(&s.name) => {
-                    ui.spinner();
+                    crate::widgets::text::spinner(ui, p);
                     return;
                 }
                 2 => (s.state.label(), dim),

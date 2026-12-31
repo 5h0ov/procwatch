@@ -154,7 +154,7 @@ impl StartupPage {
             let color = if s.enabled { p.text } else { p.muted };
             let (t, color) = match c {
                 0 if working(s) => {
-                    ui.spinner();
+                    crate::widgets::text::spinner(ui, p);
                     return;
                 }
                 0 => {

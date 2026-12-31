@@ -200,7 +200,7 @@ impl BenchmarkPage {
         ui.horizontal(|ui| {
             if self.running() {
                 let r = self.run.lock().unwrap();
-                ui.spinner();
+                crate::widgets::text::spinner(ui, p);
                 let done = r.progress.load(Ordering::Relaxed);
                 let pct = if r.expected > 0 {
                     format!(" {:.0}%", done as f64 / r.expected as f64 * 100.0)

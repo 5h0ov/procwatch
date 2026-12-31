@@ -10,6 +10,7 @@ What changed in each release. Downloads are on the
 - Startup apps lists Store apps that start when you sign in, and can turn them on or off.
 
 ### Changed
+- Loading spinners use the theme's colour.
 - The Internet benchmark uses four connections for 5 seconds each way and leaves out the slow start, so
   fast lines no longer read low. It moves up to 250 MB down and 100 MB up; a slow line moves much less.
 

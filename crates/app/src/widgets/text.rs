@@ -16,11 +16,16 @@ pub fn page_header(ui: &mut Ui, text: &str, about: &str, p: Palette) {
     hint(ui, about, p);
 }
 
+/// The turning circle for work under way, in the theme's accent (egui's own is the text colour).
+pub fn spinner(ui: &mut Ui, p: Palette) {
+    ui.add(egui::Spinner::new().color(p.accent));
+}
+
 /// A spinner with a muted label beside it, for lists still being read. Draws its own horizontal
 /// row, so call it from a vertical layout (not from inside another row).
 pub fn busy(ui: &mut Ui, text: &str, p: Palette) {
     ui.horizontal(|ui| {
-        ui.spinner();
+        spinner(ui, p);
         ui.label(RichText::new(text).color(p.muted));
     });
 }
