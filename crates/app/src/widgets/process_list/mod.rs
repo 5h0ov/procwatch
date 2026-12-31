@@ -117,8 +117,7 @@ impl ProcessList {
         // and open like any other row to show the matches inside.
         let rows = visible_rows(&cache.nodes, &self.expanded, false);
         let list_id = egui::Id::unique(LIST_FOCUS);
-        // Focused after Tab into it or a click on a row (see `keys::list_stop` below).
-        let list_focused = ui.memory(|m| m.has_focus(list_id)) && crate::widgets::keys::free(ui.ctx());
+        let list_focused = crate::widgets::keys::list_has_keys(ui, list_id);
         let k = keyboard::keyboard(&mut self.selection, ui, &rows, search_focused, list_focused, list_id);
         let (scroll_to, key_toggle) = (k.scroll_to, k.toggle);
         let menu_for = if k.menu { self.selection.cursor().copied() } else { None };
@@ -249,7 +248,7 @@ impl ProcessList {
         }
         // The list's one Tab stop, over the rows; the focus ring outlines the whole list.
         let target = crate::widgets::keys::list_stop(ui, out.inner_rect, list_id, row_clicked);
-        if target.gained_focus() && self.selection.is_empty() && !rows.is_empty() {
+        if target.gained_focus() && !row_clicked && self.selection.is_empty() && !rows.is_empty() {
             self.selection = crate::widgets::select::Selection::only(proc_id(&rows[0].node.row));
         }
         // A menu entry or key chosen for a row inside a selection of several acts on all of them.

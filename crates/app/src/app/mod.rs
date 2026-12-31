@@ -326,7 +326,7 @@ impl procwatch_window::App for App {
             self.settings.confirm_end_task = self.actions.ask_end;
             self.save_settings();
         }
-        crate::widgets::keys::follow_clicks(ui.ctx());
+        crate::widgets::keys::end(ui.ctx());
         crate::theme::focus_ring(ui.ctx(), p);
         crate::widgets::access::end(ui.ctx(), p);
         // Last, so its resize cursor wins over whatever widget is under the edge.

@@ -353,7 +353,7 @@ pub fn facts(ui: &mut Ui, id: &str, items: &[(&str, String)], p: Palette) {
     let gap = if roomy { 28.0 } else { 10.0 };
     // The scroll is what the comment above promises: without it, rows past the tile's bottom (a
     // disk's health and temperature) were cut off with nothing to say they were there.
-    egui::ScrollArea::vertical().id_salt(id).auto_shrink([false, false]).show(ui, |ui| {
+    crate::widgets::scroll::fill(ui, id, |ui| {
         egui::Grid::new(id).num_columns(pairs * 2).spacing([gap, 8.0]).show(ui, |ui| {
             for row in items.chunks(pairs) {
                 for (k, v) in row {

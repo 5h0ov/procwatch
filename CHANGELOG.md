@@ -8,8 +8,16 @@ What changed in each release. Downloads are on the
 ### Added
 - Program icons in every list that names programs: Installed apps, Startup apps, Connections, Users,
   App history, Power, the Recorder and the GPU page.
+- More works from the keyboard (see [Keyboard shortcuts](docs/keyboard.md)):
+  - Arrow keys, Page Up/Down, Home and End scroll What's new, Settings and anything else that scrolls.
+  - With nothing focused, the arrow keys go to the page's list. ↓ in a search box moves into it.
+  - Rows can be selected in every table, not only on some pages.
+  - A control you reach with Tab or the arrow keys is scrolled into view.
 
 ### Fixed
+- Right-clicking a row in a list you hadn't clicked yet selected the first row instead.
+- The arrow keys work in right-click menus opened with the mouse, and in the list again after the menu
+  closes. They used to do nothing, or move the list behind the menu.
 - The process list was in no particular order after sorting by Network and restarting without
   administrator, or after hiding the column it was sorted by. It now sorts by CPU until that column
   is back. The GPU page's process list and Sensors do the same when a narrow card hides a column.

@@ -94,7 +94,8 @@ pub fn pane(ui: &mut Ui, pane: HwPane, snap: &Snapshot, h: &SystemHistory, p: Pa
                     columns::text(ui, RichText::new(format::bytes(r.private_bytes, false)).color(p.text));
                 }
             };
-            columns::Table::new(KEY, &cols).show(ui, sort, p, top.len(), cell, |_, _| {});
+            let id = |i: usize| egui::Id::unique((top[i].pid, top[i].start_time));
+            columns::Table::new(KEY, &cols).selectable(&id).show(ui, sort, p, top.len(), cell, |_, _| {});
         }
         _ => {}
     }

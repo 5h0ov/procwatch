@@ -78,6 +78,7 @@ fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32, p: Palette) -> 
             .desired_width(edit_rect.width()),
     );
     super::access::focus(ui, rect, id, "Search");
+    super::keys::search_box(ui.ctx(), id);
     // Esc clears the search and stays in it; Esc in an empty search leaves it.
     if escaped && !text.is_empty() {
         text.clear();

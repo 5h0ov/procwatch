@@ -150,7 +150,8 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
                 };
                 columns::text(ui, RichText::new(t).color(color));
             };
-            columns::Table::new(KEY, &cols).no_vscroll().show(ui, sort, p, rows.len(), cell, |_, _| {});
+            let id = |r: usize| egui::Id::unique(rows[r].1.pid);
+            columns::Table::new(KEY, &cols).no_vscroll().selectable(&id).show(ui, sort, p, rows.len(), cell, |_, _| {});
         }
         _ => {}
     }

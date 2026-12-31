@@ -224,7 +224,7 @@ pub(super) fn available(c: Column) -> bool {
 
 pub(super) fn column_picker(ui: &mut Ui, out: &mut Option<Vec<Column>>, current: &[Column], p: crate::theme::Palette) {
     ui.set_min_width(200.0);
-    crate::widgets::scroll::scroll(ui, "column-picker", 420.0, p, |ui| {
+    crate::widgets::scroll::scroll(ui, "column-picker", 420.0, p, crate::widgets::scroll::Arrows::Scroll, |ui| {
         for c in Column::ALL.into_iter().filter(|c| available(*c)) {
             let mut on = current.contains(&c);
             // The name column is how rows are told apart, so it always stays.

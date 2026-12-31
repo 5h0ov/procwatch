@@ -98,7 +98,7 @@ fn line(ui: &mut Ui, label: &str, value: String, strong: bool, p: Palette) {
 fn now(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
     let (total, idle) = system_totals(&snap.power, &snap.hardware.gpus);
     // Scrolls when the tile is smaller than its rows, instead of cutting the last ones off.
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    crate::widgets::scroll::fill(ui, "power-now", |ui| {
         ui.spacing_mut().item_spacing.y = 4.0;
         line(ui, "Total (CPU and GPUs)", format::watts(total), true, p);
         line(ui, "CPU package", format::watts(snap.power.package_w), true, p);
@@ -199,7 +199,8 @@ fn apps(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
         };
         columns::text(ui, RichText::new(t).color(color));
     };
-    columns::Table::new("power", &cols).header_height(22.0).row_height(26.0).show(
+    let id = |r: usize| egui::Id::unique(list[r].0);
+    columns::Table::new("power", &cols).header_height(22.0).row_height(26.0).selectable(&id).show(
         ui,
         sort,
         p,
@@ -218,7 +219,7 @@ fn method(ui: &mut Ui, p: Palette) {
         The busiest app tends to read high: it also gets most of the cost of keeping the chip \
         awake, which apps share. Use it to see which apps cost the most, not as a meter. Screen, storage and Wi-Fi aren't included; on battery, the discharge \
         rate shows the whole laptop.";
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    crate::widgets::scroll::fill(ui, "power-method", |ui| {
         ui.label(RichText::new(text).color(p.muted));
     });
 }

@@ -322,7 +322,8 @@ impl BenchmarkPage {
                 }
             }
         };
-        columns::Table::new(KEY, &cols).row_height(28.0).show(ui, sort, p, rows.len(), cell, |_, _| {});
+        let id = |r: usize| egui::Id::unique(("bench", rows[r]));
+        columns::Table::new(KEY, &cols).row_height(28.0).selectable(&id).show(ui, sort, p, rows.len(), cell, |_, _| {});
         if changed {
             self.history.save(&self.path);
         }

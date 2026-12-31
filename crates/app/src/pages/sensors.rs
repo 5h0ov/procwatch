@@ -302,7 +302,8 @@ fn table(
         };
         columns::text(ui, RichText::new(fmt(x.kind, v)).color(color));
     };
-    columns::Table::new(&key, &cols).header_height(22.0).row_height(30.0).no_vscroll().show(
+    let id = |r: usize| egui::Id::unique(&rows[r].id);
+    columns::Table::new(&key, &cols).header_height(22.0).row_height(30.0).no_vscroll().selectable(&id).show(
         ui,
         sort,
         p,

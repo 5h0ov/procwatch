@@ -23,7 +23,7 @@ pub fn show(ui: &mut Ui, s: &mut Settings, p: Palette) -> Option<Reset> {
     let before = (s.start_with_os, s.start_minimized);
     crate::widgets::text::title(ui, "Settings", p);
     ui.add_space(8.0);
-    egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+    crate::widgets::scroll::fill(ui, "settings", |ui| {
         reset = appearance::show(ui, s, p);
         data::units(ui, s, p);
         data::refresh_and_history(ui, s, p);

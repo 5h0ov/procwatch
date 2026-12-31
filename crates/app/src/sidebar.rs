@@ -249,7 +249,7 @@ pub fn show(ui: &mut Ui, page: &mut Page, snap: &Snapshot, collapsed: &mut bool,
         // The shared scroll area: when the window is too short for every page, its arrow and faded
         // edge show there's more below, instead of a half-cut last entry.
         let h = ui.available_height();
-        crate::widgets::scroll::scroll(ui, "sidebar", h, p, |ui| {
+        crate::widgets::scroll::scroll(ui, "sidebar", h, p, crate::widgets::scroll::Arrows::Off, |ui| {
             ui.set_min_width(ui.available_width());
             // Rows already carry their own padding; egui's extra gap between them only made the
             // list just too tall and scroll for nothing.

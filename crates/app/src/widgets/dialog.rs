@@ -150,7 +150,8 @@ fn frame(
             // The body scrolls at most ~60% of the window tall, so the footer always stays in view.
             if let Some(body) = body {
                 let max_h = ctx.content_rect().height() * 0.6;
-                crate::widgets::scroll::scroll(ui, id, max_h, p, |ui| {
+                use crate::widgets::scroll::{scroll, Arrows};
+                scroll(ui, id, max_h, p, Arrows::Scroll, |ui| {
                     Frame::NONE.inner_margin(Margin { left: PAD, right: PAD, top: 0, bottom: 16 }).show(ui, body);
                 });
             }

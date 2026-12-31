@@ -49,7 +49,7 @@ impl UsersPage {
             ui.label(RichText::new("No signed-in users could be read on this system.").color(p.muted));
             return;
         }
-        egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+        crate::widgets::scroll::fill(ui, "users", |ui| {
             let single = self.sessions.len() == 1;
             for s in &self.sessions {
                 let rows: Vec<&ProcessRow> =
@@ -136,5 +136,13 @@ fn procs(ui: &mut Ui, s: &UserSession, rows: &[&ProcessRow], shown: usize, p: Pa
         };
         columns::text(ui, RichText::new(v).color(color));
     };
-    columns::Table::new(&key, &cols).no_vscroll().row_height(22.0).show(ui, sort, p, rows.len(), cell, |_, _| {});
+    let id = |i: usize| egui::Id::unique((rows[i].pid, rows[i].start_time));
+    columns::Table::new(&key, &cols).no_vscroll().row_height(22.0).selectable(&id).show(
+        ui,
+        sort,
+        p,
+        rows.len(),
+        cell,
+        |_, _| {},
+    );
 }

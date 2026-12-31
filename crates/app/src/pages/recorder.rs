@@ -184,7 +184,20 @@ impl RecorderPage {
                 }
             }
         };
-        columns::Table::new(KEY, &cols).row_height(34.0).show(ui, sort, p, list.len(), cell, |_, _| {});
+        let id = |r: usize| egui::Id::unique(&list[r].0);
+        let entered = std::cell::Cell::new(None);
+        let on_enter = |r: usize| entered.set(Some(r));
+        columns::Table::new(KEY, &cols).row_height(34.0).selectable(&id).on_enter(&on_enter).show(
+            ui,
+            sort,
+            p,
+            list.len(),
+            cell,
+            |_, _| {},
+        );
+        // Enter does what the Open button does, which is off for the one being recorded.
+        let entered = entered.get().map(|r| list[r].0.clone()).filter(|path| active.as_ref() != Some(path));
+        let open = open.or(entered);
         if let Some(path) = open {
             self.load(ui.ctx(), path);
         }
@@ -378,7 +391,8 @@ fn moment(ui: &mut Ui, f: &recorder::Frame, p: Palette) {
         };
         columns::text(ui, v);
     };
-    columns::Table::new(KEY, &cols).show(ui, sort, p, procs.len(), cell, |_, _| {});
+    let id = |r: usize| egui::Id::unique(&procs[r].name);
+    columns::Table::new(KEY, &cols).selectable(&id).show(ui, sort, p, procs.len(), cell, |_, _| {});
 }
 
 /// Per-app totals over the whole recording.
@@ -429,7 +443,8 @@ fn whole(ui: &mut Ui, o: &mut Opened, p: Palette) {
         };
         columns::text(ui, RichText::new(v).color(color));
     };
-    columns::Table::new("recorder", &cols).show(ui, sort, p, rows.len(), cell, |_, _| {});
+    let id = |r: usize| egui::Id::unique(&rows[r].name);
+    columns::Table::new("recorder", &cols).selectable(&id).show(ui, sort, p, rows.len(), cell, |_, _| {});
 }
 
 /// Where the cursor starts: the busiest moment, which is usually what you came to see.

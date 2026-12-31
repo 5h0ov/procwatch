@@ -443,7 +443,7 @@ impl Col {
 
 use super::select::Selection;
 
-fn selection_id(table: &str) -> egui::Id {
+pub(super) fn selection_id(table: &str) -> egui::Id {
     egui::Id::unique(("table-keys", table))
 }
 
@@ -476,6 +476,8 @@ pub struct Table<'a> {
     striped: Option<bool>,
     row_id: Option<&'a dyn Fn(usize) -> egui::Id>,
     space: Option<&'a dyn Fn(usize)>,
+    enter: Option<&'a dyn Fn(usize)>,
+    menus: bool,
 }
 
 impl<'a> Table<'a> {
@@ -483,14 +485,33 @@ impl<'a> Table<'a> {
     pub fn on_space(self, f: &'a dyn Fn(usize)) -> Self {
         Table { space: Some(f), ..self }
     }
+    /// Enter on the selected row runs `f` instead of opening its menu.
+    pub fn on_enter(self, f: &'a dyn Fn(usize)) -> Self {
+        Table { enter: Some(f), ..self }
+    }
     pub fn new(key: &'a str, cols: &'a [Col]) -> Self {
-        Table { key, cols, header_h: 24.0, row_h: 24.0, vscroll: true, striped: None, row_id: None, space: None }
+        Table {
+            key,
+            cols,
+            header_h: 24.0,
+            row_h: 24.0,
+            vscroll: true,
+            striped: None,
+            row_id: None,
+            space: None,
+            enter: None,
+            menus: false,
+        }
     }
     /// Rows can be selected (click, or the keyboard once Tab reaches the table): ↑/↓, Page Up/Down,
     /// Home/End and Ctrl+↑/↓ move, Enter, the Menu key or Shift+F10 open the row's menu (draw it
     /// with `keys::row_menu` in `on_row`). `row_id` names a row stably, so the selection follows
     /// it when the list re-reads or re-sorts.
     pub fn keyboard(self, row_id: &'a dyn Fn(usize) -> egui::Id) -> Self {
+        Table { row_id: Some(row_id), menus: true, ..self }
+    }
+    /// The same for a table whose rows have no menu: they can be selected and moved through.
+    pub fn selectable(self, row_id: &'a dyn Fn(usize) -> egui::Id) -> Self {
         Table { row_id: Some(row_id), ..self }
     }
     pub fn header_height(self, h: f32) -> Self {
@@ -535,19 +556,19 @@ impl<'a> Table<'a> {
         let mut scroll_to = None;
         let mut menu_for = None;
         let mut row_clicked = false;
-        if let Some(f) = self.row_id.filter(|_| ui.memory(|m| m.has_focus(focus_id)) && super::keys::free(&ctx)) {
+        if let Some(f) = self.row_id.filter(|_| super::keys::list_has_keys(ui, focus_id)) {
             if let Some((i, extend)) = super::keys::list_step(ui, at, rows) {
                 sel.moved(i, extend, rows, f);
                 scroll_to = Some(i);
             } else if super::keys::select_all(ui) {
                 sel.all(rows, f);
-            } else if at.is_some()
-                && (ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter))
-                    || super::keys::menu_key(&ctx))
-            {
-                menu_for = at;
-            } else if let (Some(i), Some(f)) = (at, self.space) {
-                if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Space)) {
+            } else if let Some(i) = at {
+                let pressed = |k| ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, k));
+                if let Some(f) = self.enter.filter(|_| pressed(egui::Key::Enter)) {
+                    f(i);
+                } else if self.menus && (pressed(egui::Key::Enter) || super::keys::menu_key(&ctx)) {
+                    menu_for = at;
+                } else if let Some(f) = self.space.filter(|_| pressed(egui::Key::Space)) {
                     f(i);
                 }
             }
@@ -670,8 +691,9 @@ impl<'a> Table<'a> {
         if let Some(f) = self.row_id {
             let rect = egui::Rect::from_min_max(top, ui.min_rect().max);
             let stop = super::keys::list_stop(ui, rect, focus_id, row_clicked);
-            // Tab into a table with nothing selected starts on its first row.
-            if stop.gained_focus() && at.is_none() && rows > 0 {
+            // Tab into a table with nothing selected starts on its first row. A click brings focus too,
+            // but it already chose the row.
+            if stop.gained_focus() && !row_clicked && sel.cursor_index(rows, f).is_none() && rows > 0 {
                 sel = Selection::only(f(0));
             }
             ctx.data_mut(|d| d.insert_temp(focus_id, sel));

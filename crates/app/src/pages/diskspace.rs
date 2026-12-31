@@ -258,11 +258,16 @@ impl DiskSpacePage {
         let mut open = None;
         ui.horizontal_top(|ui| {
             ui.allocate_ui_with_layout(Vec2::new(list_w, avail.y), egui::Layout::top_down(egui::Align::Min), |ui| {
-                egui::ScrollArea::vertical().id_salt("disk-list").auto_shrink([false, false]).show(ui, |ui| {
-                    for it in &items {
+                use crate::widgets::scroll;
+                let area = egui::ScrollArea::vertical().id_salt("disk-list").auto_shrink([false, false]);
+                scroll::area(ui, area, scroll::Arrows::Rows, |ui| {
+                    for (i, it) in items.iter().enumerate() {
                         let share = if total > 0 { it.bytes as f32 / total as f32 } else { 0.0 };
                         let (rect, resp) =
                             ui.allocate_exact_size(Vec2::new(ui.available_width(), 28.0), Sense::click());
+                        if i == 0 {
+                            crate::widgets::keys::start_at(&resp);
+                        }
                         crate::widgets::controls::hover_fill(ui, rect, &resp, false, p);
                         let bar = Rect::from_min_size(
                             rect.left_bottom() - Vec2::new(0.0, 3.0),

@@ -39,7 +39,7 @@ pub(super) fn keyboard(
     }
     let id_at = |i: usize| proc_id(&rows[i].node.row);
     // Tab from the search box moves into the list, on the first row.
-    if search_focused {
+    if search_focused && !list_focused {
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Tab)) {
             ui.memory_mut(|m| m.request_focus(list_id));
             *sel = Selection::only(proc_id(&rows[0].node.row));

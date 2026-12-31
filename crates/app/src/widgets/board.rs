@@ -581,12 +581,9 @@ impl<P> Behavior<P> for BoardBehavior<'_, P> {
                 let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(body));
                 inner.set_clip_rect(body.intersect(ui.clip_rect()));
                 // Content taller than its tile scrolls inside the tile instead of overflowing.
-                egui::ScrollArea::vertical()
-                    .id_salt(ui.scope_id().with("pane-scroll"))
-                    .auto_shrink([false, false])
-                    .show(&mut inner, |ui| {
-                        (self.content)(ui, pane);
-                    });
+                crate::widgets::scroll::fill(&mut inner, ui.scope_id().with("pane-scroll"), |ui| {
+                    (self.content)(ui, pane);
+                });
                 crate::widgets::card::held(ui, rect, &drag, p);
                 if real_drag(ui, &drag) {
                     self.drag_started.get_or_insert(id);
