@@ -59,6 +59,20 @@ as a list and a treemap. Scanning changes nothing.
 
 - Each drive's bar is coloured by space left, not percent: red under 10 GB free, amber under
   50 GB, otherwise neutral.
+- The scan only reads folder listings: it opens no files and writes nothing, and lets other programs
+  go first.
+- Each drive's last scan is kept in memory (about 10 MB for a full one) until procwatch closes, never
+  on disk. Click the drive to see it again, or **Rescan** to read the drive again.
+- Point at a box for its full name, size and number of files. Big boxes show the folders inside them;
+  click one to go straight there.
+- Sizes are the space files really take on the disk. Windows often lists one stored file in several
+  folders (a hard link). Each folder counts it once, so its size can be less than its subfolders added
+  up, and less than Explorer's Properties shows, which counts it every time.
+- For a whole drive, the page also says how much of the used space isn't shown. Point at it for the
+  reasons and the age of the scan.
+- Some folders can only be read as administrator: **Restart as administrator** scans again with them.
+- Files that are only online (OneDrive, Phone Link) take no space here, so their size is shown
+  separately.
 - Click a folder (or press Enter) to open it; Backspace goes up a folder.
 - Right-click, or press Delete, to move an item to the Recycle Bin (asks first).
 

@@ -19,6 +19,11 @@ pub fn tip_ui(r: Response, add: impl FnOnce(&mut egui::Ui)) -> Response {
     r
 }
 
+/// `tip_ui` beside the pointer, for things too big to have it at their edge.
+pub fn tip_at_pointer(r: Response, add: impl FnOnce(&mut egui::Ui)) {
+    egui::Tooltip::for_enabled(&r).at_pointer().show(add);
+}
+
 /// A tooltip with structure, for when one line isn't enough: a title, a muted line under it, an
 /// accented callout for the one thing that matters most, then bullets or sections. Plain tooltips
 /// stay plain (`tip`); use this only when there are several pieces to read.

@@ -1,6 +1,7 @@
 //! Files and drives for the Disk space page: the drives with their free space, a folder picker,
 //! and deleting to the Recycle Bin.
 use procwatch_core::actions::ActionError;
+use procwatch_core::diskscan::{list_std, Entry, Source};
 use std::path::{Path, PathBuf};
 use windows::core::PCWSTR;
 use windows::Win32::Storage::FileSystem::{
@@ -8,6 +9,7 @@ use windows::Win32::Storage::FileSystem::{
 };
 
 /// A drive: root path, label, total and free bytes.
+#[derive(Clone)]
 pub struct Volume {
     pub root: PathBuf,
     pub label: String,
@@ -44,6 +46,84 @@ pub fn volumes() -> Vec<Volume> {
             })
         })
         .collect()
+}
+
+/// How the Disk space scan reads folders: a whole batch of entries per call, with the space each file
+/// takes and which file it is, and nothing opened but the folder.
+pub fn disk_source() -> Source {
+    Source { list, prepare }
+}
+
+fn prepare() {
+    use windows::Win32::System::Threading::{GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL};
+    // The scan keeps most cores busy for a few seconds: games and other programs go first.
+    let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
+    super::elevation::read_any_folder();
+}
+
+fn list(dir: &Path, each: &mut dyn FnMut(Entry)) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStringExt;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+    use windows::Win32::Foundation::{ERROR_NO_MORE_FILES, HANDLE};
+    use windows::Win32::Storage::FileSystem::*;
+    /// Set in the tag of links and junctions, and not of cloud-sync folders (OneDrive, Phone Link's
+    /// CrossDevice), which are reparse points too but whose contents count.
+    const STANDS_FOR_ANOTHER: u32 = 0x2000_0000;
+    // Kept online only: reading the file would download it.
+    let away = FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN;
+    thread_local!(static BATCH: std::cell::RefCell<Vec<u64>> = std::cell::RefCell::new(vec![0; 8192]));
+
+    let folder = std::fs::OpenOptions::new()
+        .access_mode(FILE_LIST_DIRECTORY.0)
+        .custom_flags((FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT).0)
+        .open(dir)?;
+    let handle = HANDLE(folder.as_raw_handle());
+    BATCH.with_borrow_mut(|batch| {
+        let size = std::mem::size_of_val(&batch[..]) as u32;
+        let mut first = true;
+        loop {
+            let read = unsafe {
+                GetFileInformationByHandleEx(handle, FileIdBothDirectoryInfo, batch.as_mut_ptr().cast(), size)
+            };
+            match read {
+                Ok(()) => {}
+                Err(e) if e.code() == ERROR_NO_MORE_FILES.to_hresult() => return Ok(()),
+                // Some network drives and file systems can't list this way.
+                Err(_) if first => return list_std(dir, each),
+                Err(e) => return Err(e.into()),
+            }
+            first = false;
+            let mut at = batch.as_ptr() as *const u8;
+            loop {
+                // SAFETY: Windows filled `batch` with a chain of these records, 8-byte aligned; the
+                // offsets and name lengths are its own and stay within the batch.
+                let (e, name) = unsafe {
+                    let e = &*(at as *const FILE_ID_BOTH_DIR_INFO);
+                    let name = (&raw const (*(at as *const FILE_ID_BOTH_DIR_INFO)).FileName) as *const u16;
+                    (e, std::slice::from_raw_parts(name, e.FileNameLength as usize / 2))
+                };
+                let is = |a: FILE_FLAGS_AND_ATTRIBUTES| e.FileAttributes & a.0 != 0;
+                // For a reparse point this field holds its tag.
+                let link = is(FILE_ATTRIBUTE_REPARSE_POINT) && e.EaSize & STANDS_FOR_ANOTHER != 0;
+                let dots = matches!(name, [46] | [46, 46]);
+                if !dots && !link {
+                    each(Entry {
+                        name: &std::ffi::OsString::from_wide(name),
+                        folder: is(FILE_ATTRIBUTE_DIRECTORY),
+                        bytes: e.AllocationSize.max(0) as u64,
+                        online: if is(away) { (e.EndOfFile - e.AllocationSize).max(0) as u64 } else { 0 },
+                        // File systems without ids give 0 or -1.
+                        id: Some(e.FileId as u64).filter(|id| !matches!(*id, 0 | u64::MAX)),
+                    });
+                }
+                if e.NextEntryOffset == 0 {
+                    break;
+                }
+                at = unsafe { at.add(e.NextEntryOffset as usize) };
+            }
+        }
+    })
 }
 
 /// Moves a file or folder to the Recycle Bin (the caller has already asked the user).

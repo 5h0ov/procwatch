@@ -77,7 +77,7 @@ pub struct Launch {
     pub measure: Option<PathBuf>,
     /// `--debug-frames <file>`
     pub debug_frames: Option<PathBuf>,
-    /// `--open <page>` (see `routes::page_named`)
+    /// `--open <page>` (see `routes::page_named`), or `--open diskspace=<folder>` to scan it too
     pub open: Option<String>,
     /// `--minimized`: started at sign-in; open minimised.
     pub minimized: bool,
@@ -254,8 +254,10 @@ impl procwatch_window::App for App {
         let page_before = self.page.clone();
         if let Some(name) = &self.open {
             if !snap.hardware.cpu.cores.is_empty() {
+                let (name, folder) = name.split_once('=').map_or((&**name, None), |(n, f)| (n, Some(f)));
                 if let Some(page) = routes::page_named(name, &snap) {
                     self.page = page;
+                    self.diskspace.first = folder.map(Into::into);
                 }
                 self.open = None;
             }

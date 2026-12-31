@@ -19,6 +19,9 @@ impl App {
         if self.page != Page::Tool(Tool::InstalledApps) {
             self.installed.leave();
         }
+        if self.page != Page::Tool(Tool::DiskSpace) {
+            self.diskspace.leave();
+        }
         if self.page != Page::Tool(Tool::Drivers) {
             self.drivers.leave();
         }

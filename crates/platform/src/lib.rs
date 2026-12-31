@@ -259,6 +259,7 @@ pub use os::Volume;
 
 /// A drive or mount point with its size and free space.
 #[cfg(not(windows))]
+#[derive(Clone)]
 pub struct Volume {
     pub root: std::path::PathBuf,
     pub label: String,
@@ -269,6 +270,12 @@ pub struct Volume {
 /// Drives / mount points to offer for scanning.
 pub fn volumes() -> Vec<Volume> {
     os::volumes()
+}
+
+/// How the Disk space scan lists folders here (Windows: with the space files really take, online-only
+/// files told apart, and hard links recognised; other systems: names and sizes only for now).
+pub fn disk_source() -> procwatch_core::diskscan::Source {
+    os::disk_source()
 }
 
 /// Moves a file or folder to the Recycle Bin / Trash. Ask the user first.

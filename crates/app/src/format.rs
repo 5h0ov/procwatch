@@ -22,10 +22,12 @@ pub fn bytes(b: Option<u64>, binary_names: bool) -> String {
     }
 }
 
-/// Totals (installed memory, GPU memory): GB, or MB when under 1 GB.
+/// Totals (installed memory, GPU memory, folders): GB, MB or KB, whichever fits.
 pub fn gigabytes(b: u64) -> String {
     let v = b as f64;
-    if v < 1024.0 * MIB {
+    if b > 0 && v < MIB {
+        format!("{} KB", b.div_ceil(1024))
+    } else if v < 1024.0 * MIB {
         format!("{:.0} MB", v / MIB)
     } else {
         format!("{:.1} GB", v / (1024.0 * MIB))

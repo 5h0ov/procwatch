@@ -8,15 +8,32 @@ What changed in each release. Downloads are on the
 ### Added
 - Installed apps lists Store apps too, and can uninstall them.
 - Startup apps lists Store apps that start when you sign in, and can turn them on or off.
+- The boxes on Disk space have a tooltip with the full name, size, share and number of files, and big
+  ones show the folders inside them.
+- Disk space says how much of the drive's used space it couldn't see, and why.
+  Restarting as administrator from there scans again with the folders it wasn't allowed to read.
 
 ### Changed
+- Disk space scans several times faster, and lets other programs go first. A drive with 3.4 million
+  files takes 10 to 15 seconds on a fast SSD.
+- Disk space lists the small folders and all files of a folder (up to 2,000 of each) instead of adding
+  them up in one row, and shows sizes under 1 MB in KB.
+- Disk space keeps each drive's last scan while procwatch is open, and shows how old it is. Rescan
+  reads the drive again.
+- Disk space shows the space files really take, not their length: less for compressed files.
 - Loading spinners use the theme's colour.
 - The Internet benchmark uses four connections for 5 seconds each way and leaves out the slow start, so
   fast lines no longer read low. It moves up to 250 MB down and 100 MB up; a slow line moves much less.
+- A drive that's slow to answer no longer freezes Disk space.
 
 ### Fixed
 - Uninstalling an app whose uninstaller needs administrator rights (7-Zip, Steam, OBS and others) failed.
   It now asks for permission.
+- Disk space counted files that are only online (OneDrive, Phone Link) as if they were on the disk.
+  They're now shown separately.
+- Disk space counted a file once for every name it has (hard links), though it's stored once. This could
+  make the Windows folder look 10 GB larger than it is.
+- A file deleted on Disk space could stay in the list.
 
 ## 0.2.3 (2026-12-31)
 

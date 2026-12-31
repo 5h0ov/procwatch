@@ -170,6 +170,10 @@ pub fn volumes() -> Vec<crate::Volume> {
     Vec::new()
 }
 
+pub fn disk_source() -> procwatch_core::diskscan::Source {
+    procwatch_core::diskscan::Source { list: procwatch_core::diskscan::list_std, prepare: || {} }
+}
+
 pub fn recycle(_path: &std::path::Path) -> Result<(), procwatch_core::actions::ActionError> {
     Err(procwatch_core::actions::ActionError::Unsupported)
 }

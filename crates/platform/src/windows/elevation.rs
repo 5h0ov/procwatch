@@ -4,9 +4,14 @@
 use procwatch_core::actions::ActionError;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, ERROR_CANCELLED, HANDLE};
-use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+use windows::Win32::Security::{
+    AdjustTokenPrivileges, GetTokenInformation, ImpersonateSelf, LookupPrivilegeValueW, SecurityImpersonation,
+    TokenElevation, SE_BACKUP_NAME, SE_PRIVILEGE_ENABLED, TOKEN_ADJUST_PRIVILEGES, TOKEN_ELEVATION, TOKEN_PRIVILEGES,
+    TOKEN_QUERY,
+};
 use windows::Win32::System::Threading::{
-    GetCurrentProcess, GetExitCodeProcess, OpenProcessToken, WaitForSingleObject, INFINITE,
+    GetCurrentProcess, GetCurrentThread, GetExitCodeProcess, OpenProcessToken, OpenThreadToken, WaitForSingleObject,
+    INFINITE,
 };
 use windows::Win32::UI::Shell::{ShellExecuteExW, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW};
 use windows::Win32::UI::WindowsAndMessaging::{SW_HIDE, SW_SHOWNORMAL};
@@ -37,6 +42,30 @@ pub(super) fn token_elevated(token: HANDLE) -> bool {
         )
         .is_ok();
         ok && e.TokenIsElevated != 0
+    }
+}
+
+/// Lets this thread, and only this one, list folders that shut administrators out too (System Volume
+/// Information, other users' folders): the right backup programs use. Does nothing without
+/// administrator rights.
+pub(super) fn read_any_folder() {
+    if !is_elevated() {
+        return;
+    }
+    unsafe {
+        let mut right = TOKEN_PRIVILEGES { PrivilegeCount: 1, ..Default::default() };
+        right.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
+        // The thread gets its own copy of the token, so the rest of procwatch keeps its normal rights.
+        if LookupPrivilegeValueW(None, SE_BACKUP_NAME, &mut right.Privileges[0].Luid).is_err()
+            || ImpersonateSelf(SecurityImpersonation).is_err()
+        {
+            return;
+        }
+        let mut token = HANDLE::default();
+        if OpenThreadToken(GetCurrentThread(), TOKEN_ADJUST_PRIVILEGES, true, &mut token).is_ok() {
+            let _ = AdjustTokenPrivileges(token, false, Some(&right), 0, None, None);
+            let _ = CloseHandle(token);
+        }
     }
 }
 

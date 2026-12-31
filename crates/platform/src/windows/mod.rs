@@ -24,7 +24,7 @@ pub use actions::process_control;
 pub use connections::connection_source;
 pub use drivers::{driver_signed, drivers};
 pub use elevation::{relaunch_elevated, run_elevated, shell_open_unelevated, wait_for_exit};
-pub use files::{pick_folder, recycle, volumes, Volume};
+pub use files::{disk_source, pick_folder, recycle, volumes, Volume};
 pub use installed::installed_source;
 pub use services::service_manager;
 pub use startup::{set_autostart, startup_manager};
