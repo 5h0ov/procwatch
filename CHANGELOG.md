@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+_Nothing yet: changes since the last release are listed here until the next one._
+
+## 0.2.4 (2026-12-31)
+
 ### Added
 - Installed apps lists Store apps too, and can uninstall them.
 - Startup apps lists Store apps that start when you sign in, and can turn them on or off.
