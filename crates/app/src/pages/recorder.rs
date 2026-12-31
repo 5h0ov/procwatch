@@ -370,12 +370,13 @@ fn moment(ui: &mut Ui, f: &recorder::Frame, p: Palette) {
     ];
     let cell = |ui: &mut Ui, r: usize, c: usize| {
         let s = &procs[r];
-        match c {
-            0 => columns::text(ui, RichText::new(&s.name).color(p.text)),
-            1 => columns::text(ui, format!("{:.1}%", s.cpu_percent)),
-            2 => columns::text(ui, format!("{:.1} W", s.power_w)),
-            _ => columns::text(ui, format::amount(s.private_mb as u64 * 1024 * 1024)),
+        let v = match c {
+            0 => return crate::widgets::icons::named_cell(ui, &s.name, p.text),
+            1 => format!("{:.1}%", s.cpu_percent),
+            2 => format!("{:.1} W", s.power_w),
+            _ => format::amount(s.private_mb as u64 * 1024 * 1024),
         };
+        columns::text(ui, v);
     };
     columns::Table::new(KEY, &cols).show(ui, sort, p, procs.len(), cell, |_, _| {});
 }
@@ -418,7 +419,7 @@ fn whole(ui: &mut Ui, o: &mut Opened, p: Palette) {
     let cell = |ui: &mut Ui, r: usize, c: usize| {
         let a = &rows[r];
         let (v, color) = match c {
-            0 => (a.name.clone(), p.text),
+            0 => return crate::widgets::icons::named_cell(ui, &a.name, p.text),
             1 => (format!("{:.1}%", a.avg_cpu), p.muted),
             2 => (format!("{:.1}%", a.peak_cpu), p.muted),
             3 => (energy(a.energy_wh), p.muted),

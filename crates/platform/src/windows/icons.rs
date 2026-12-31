@@ -6,8 +6,10 @@ use windows::Win32::Graphics::Gdi::{
     DIB_RGB_COLORS, HGDIOBJ,
 };
 use windows::Win32::Storage::FileSystem::{FILE_ATTRIBUTE_NORMAL, FILE_FLAGS_AND_ATTRIBUTES};
-use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES};
-use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+use windows::Win32::UI::Shell::{
+    ExtractIconExW, SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_USEFILEATTRIBUTES,
+};
+use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
 /// The exe's icon (32×32, drawn smaller so it stays sharp on high-DPI screens): width, height
 /// and RGBA rows. `None` when the file has none or can't be read (protected processes).
@@ -20,11 +22,16 @@ pub fn exe_icon(path: &Path) -> Option<(u32, u32, Vec<u8>)> {
     // An empty path asks for Windows' generic program icon (what Task Manager shows for
     // processes whose file it can't open): the icon for the ".exe" file type, no file needed.
     let generic = path.as_os_str().is_empty();
+    // ",0" is the file's main icon, which the shell gives anyway.
+    let path = path.to_str().and_then(|p| p.strip_suffix(",0")).map_or(path, Path::new);
     let wide: Vec<u16> = if generic {
         std::ffi::OsStr::new("program.exe").encode_wide_null()
     } else {
         path.as_os_str().encode_wide_null()
     };
+    if let Some((file, index)) = numbered(&path.to_string_lossy()) {
+        return numbered_icon(file, index);
+    }
     let mut info = SHFILEINFOW::default();
     let flags =
         if generic { SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES } else { SHGFI_ICON | SHGFI_LARGEICON };
@@ -47,7 +54,32 @@ pub fn exe_icon(path: &Path) -> Option<(u32, u32, Vec<u8>)> {
     out
 }
 
-unsafe fn pixels(icon: windows::Win32::UI::WindowsAndMessaging::HICON) -> Option<(u32, u32, Vec<u8>)> {
+/// The file and icon number of a location like `C:\App\app.exe,3`. A DLL's is 0 when it isn't given: the
+/// shell shows every DLL as a gear, not as the icon inside. `None` for a plain file.
+fn numbered(location: &str) -> Option<(&str, i32)> {
+    if let Some((file, n)) = location.rsplit_once(',') {
+        if let Ok(n) = n.trim().parse() {
+            return Some((file.trim(), n));
+        }
+    }
+    location.to_ascii_lowercase().ends_with(".dll").then_some((location, 0))
+}
+
+fn numbered_icon(file: &str, index: i32) -> Option<(u32, u32, Vec<u8>)> {
+    let wide = std::ffi::OsStr::new(file).encode_wide_null();
+    let mut icon = HICON::default();
+    unsafe {
+        let found = ExtractIconExW(PCWSTR(wide.as_ptr()), index, Some(&mut icon), None, 1);
+        if found == 0 || icon.is_invalid() {
+            return None;
+        }
+        let out = pixels(icon);
+        let _ = DestroyIcon(icon);
+        out
+    }
+}
+
+unsafe fn pixels(icon: HICON) -> Option<(u32, u32, Vec<u8>)> {
     unsafe {
         let mut ii = ICONINFO::default();
         GetIconInfo(icon, &mut ii).ok()?;

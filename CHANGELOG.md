@@ -5,6 +5,10 @@ What changed in each release. Downloads are on the
 
 ## Unreleased
 
+### Added
+- Program icons in every list that names programs: Installed apps, Startup apps, Connections, Users,
+  App history, Power, the Recorder and the GPU page.
+
 ### Fixed
 - The process list was in no particular order after sorting by Network and restarting without
   administrator, or after hiding the column it was sorted by. It now sorts by CPU until that column

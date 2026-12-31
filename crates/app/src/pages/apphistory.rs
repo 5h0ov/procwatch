@@ -104,7 +104,7 @@ impl AppHistoryPage {
         let cell = |ui: &mut Ui, i: usize, c: usize| {
             let (name, u) = &rows[i];
             let (t, color) = match c {
-                0 => (name.clone(), p.text),
+                0 => return crate::widgets::icons::named_cell(ui, name, p.text),
                 1 => (cpu_time(u.cpu_seconds), p.muted),
                 2 => (wh(u.energy_wh), p.muted),
                 3 => (format::amount(u.read_bytes as u64), p.muted),

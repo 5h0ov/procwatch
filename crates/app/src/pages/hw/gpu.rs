@@ -144,7 +144,7 @@ pub fn pane(ui: &mut Ui, pane: HwPane, id: &str, snap: &Snapshot, h: &SystemHist
             let cell = |ui: &mut Ui, r: usize, c: usize| {
                 let (name, u) = &rows[r];
                 let (t, color) = match c {
-                    0 => (name.clone(), p.text),
+                    0 => return crate::widgets::icons::named_cell(ui, name, p.text),
                     1 => (format::percent(Some(u.percent)), p.text),
                     _ => (format::bytes(memory(u), false), p.muted),
                 };

@@ -128,7 +128,8 @@ impl ConnectionsPage {
         let established = rows.iter().filter(|(c, _)| c.state == Some(TcpState::Established)).count();
         text::hint(ui, format!("{} shown, {established} established", rows.len()), p);
         ui.add_space(4.0);
-        self.table(ui, &rows, sort, p);
+        let exes = snap.processes.iter().filter_map(|r| Some((r.pid, r.exe_path.as_deref()?))).collect();
+        self.table(ui, &rows, &exes, sort, p);
         self.error_modal(ui.ctx(), p);
     }
 
@@ -136,6 +137,7 @@ impl ConnectionsPage {
         &mut self,
         ui: &mut Ui,
         rows: &[(Connection, String)],
+        exes: &HashMap<u32, &std::path::Path>,
         sort: crate::widgets::columns::SortState,
         p: Palette,
     ) {
@@ -156,7 +158,7 @@ impl ConnectionsPage {
             let color = if live { p.text } else { p.muted };
             match i {
                 0 => {
-                    columns::text(ui, RichText::new(name).color(p.text));
+                    crate::widgets::icons::cell(ui, exes.get(&c.pid).copied(), RichText::new(name).color(p.text));
                 }
                 1 => {
                     columns::text(ui, RichText::new(c.pid.to_string()).color(p.muted));

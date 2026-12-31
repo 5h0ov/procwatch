@@ -1,10 +1,13 @@
 //! Installed desktop apps from the Uninstall registry keys, filtered the way "Apps & features"
 //! filters them (no system components, updates or sub-entries). Store apps aren't included.
-use super::registry::{dword, open, subkeys, text, values};
+use super::registry::{dword, open, subkeys, text, values, wide};
 use procwatch_core::actions::ActionError;
 use procwatch_core::installed::{install_date, split_command, InstallScope, InstalledApp, InstalledSource};
 use std::collections::HashMap;
 use std::os::windows::process::CommandExt;
+use std::path::PathBuf;
+use windows::core::{w, PCWSTR, PWSTR};
+use windows::Win32::System::ApplicationInstallationAndServicing::MsiGetProductInfoW;
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ};
 
 const UNINSTALL: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
@@ -39,9 +42,36 @@ fn read(root: HKEY, path: &str, scope: InstallScope, out: &mut Vec<InstalledApp>
             install_date: s("InstallDate").and_then(|t| install_date(&t)),
             size_bytes: d("EstimatedSize").filter(|&kb| kb > 0).map(|kb| kb as u64 * 1024),
             uninstall: s("UninstallString"),
+            icon: s("DisplayIcon").map(|t| icon_location(&t)).or_else(|| msi_icon(&sub)),
             scope,
         });
     }
+}
+
+/// `"%ProgramFiles%\App\app.exe",0` without its quotes and variables, as `exe_icon` takes it. Some
+/// installers write `/` for `\`, which the icon calls don't take.
+fn icon_location(raw: &str) -> PathBuf {
+    procwatch_core::startup::expand(raw.replace('"', "").replace('/', "\\").trim(), |v| std::env::var(v).ok()).into()
+}
+
+/// The icon Windows Installer keeps for a product (`{GUID}`, which is also its registry key's name).
+/// Those installers often register no icon of their own.
+fn msi_icon(product: &str) -> Option<PathBuf> {
+    if !product.starts_with('{') {
+        return None;
+    }
+    let mut buf = [0u16; 1024];
+    let mut len = buf.len() as u32;
+    let r = unsafe {
+        MsiGetProductInfoW(
+            PCWSTR(wide(product).as_ptr()),
+            w!("ProductIcon"),
+            Some(PWSTR(buf.as_mut_ptr())),
+            Some(&mut len),
+        )
+    };
+    let path = String::from_utf16_lossy(buf.get(..len as usize)?);
+    (r == 0 && !path.trim().is_empty()).then(|| icon_location(&path))
 }
 
 impl InstalledSource for WinInstalled {

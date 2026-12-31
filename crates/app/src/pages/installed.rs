@@ -105,7 +105,7 @@ impl InstalledPage {
         let cell = |ui: &mut Ui, r: usize, c: usize| {
             let a = rows[r];
             let (t, color) = match c {
-                0 => (a.name.as_str(), p.text),
+                0 => return crate::widgets::icons::cell(ui, a.icon.as_deref(), RichText::new(&a.name).color(p.text)),
                 1 => (a.publisher.as_deref().unwrap_or(""), p.muted),
                 2 => (a.version.as_deref().unwrap_or(""), p.muted),
                 3 => (a.install_date.as_deref().unwrap_or(""), p.muted),

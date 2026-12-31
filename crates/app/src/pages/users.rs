@@ -128,7 +128,7 @@ fn procs(ui: &mut Ui, s: &UserSession, rows: &[&ProcessRow], shown: usize, p: Pa
     let cell = |ui: &mut Ui, i: usize, c: usize| {
         let r = rows[i];
         let (v, color) = match c {
-            0 => (r.name.clone(), p.text),
+            0 => return crate::widgets::icons::cell(ui, r.exe_path.as_deref(), RichText::new(&r.name).color(p.text)),
             1 => (r.pid.to_string(), p.muted),
             2 => (format::percent(r.cpu_percent), p.text),
             3 => (format::bytes(r.private_bytes, false), p.text),

@@ -129,12 +129,7 @@ fn name(ui: &mut Ui, r: &VisibleRow, cache: &Cache, p: Palette, toggle: &mut Opt
 /// label shows the details tooltip. Shared, so the process list and the Memory page's list look
 /// and behave the same.
 pub fn process_label(ui: &mut Ui, row: &ProcessRow, dimmed: bool, note: Option<&str>, p: Palette) {
-    // The program's icon, 16 points (the exe's 32 px icon, so it's sharp on high-DPI screens). A
-    // blank of the same size when there's none yet, so names stay aligned.
-    let (slot, _) = ui.allocate_exact_size(egui::vec2(16.0, 16.0), Sense::hover());
-    if let Some(t) = crate::widgets::icons::icon(ui.ctx(), row.exe_path.as_deref()) {
-        egui::Image::new((t, egui::vec2(16.0, 16.0))).paint_at(ui, slot);
-    }
+    crate::widgets::icons::show(ui, row.exe_path.as_deref());
     crate::widgets::columns::text_tip(
         ui,
         RichText::new(&row.name).color(if dimmed { p.muted } else { p.text }),

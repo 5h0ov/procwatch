@@ -193,7 +193,7 @@ fn apps(ui: &mut Ui, snap: &Snapshot, ledger: &EnergyLedger, p: Palette) {
     let cell = |ui: &mut Ui, r: usize, c: usize| {
         let (name, energy) = list[r];
         let (t, color) = match c {
-            0 => (name.to_string(), p.text),
+            0 => return crate::widgets::icons::named_cell(ui, name, p.text),
             1 => (format::watts(now.get(name).copied()), p.text),
             _ => (wh(energy), p.muted),
         };

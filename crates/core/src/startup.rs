@@ -67,9 +67,15 @@ pub fn program_of(command: &str, env: impl Fn(&str) -> Option<String>) -> Option
     } else {
         c.split_whitespace().next()?.to_string()
     };
-    // Expand %VAR% (Run keys often use %ProgramFiles%, %LocalAppData%).
+    // Run keys often use %ProgramFiles%, %LocalAppData%.
+    let out = expand(&raw, env);
+    (!out.is_empty()).then_some(out)
+}
+
+/// `text` with every `%VAR%` replaced; one that `env` doesn't know stays as it is.
+pub fn expand(text: &str, env: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::new();
-    let mut rest = raw.as_str();
+    let mut rest = text;
     while let Some(a) = rest.find('%') {
         out.push_str(&rest[..a]);
         let after = &rest[a + 1..];
@@ -93,7 +99,7 @@ pub fn program_of(command: &str, env: impl Fn(&str) -> Option<String>) -> Option
         }
     }
     out.push_str(rest);
-    (!out.is_empty()).then_some(out)
+    out
 }
 
 #[cfg(test)]

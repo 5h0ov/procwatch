@@ -32,6 +32,8 @@ pub struct InstalledApp {
     pub size_bytes: Option<u64>,
     /// The app's own uninstall command.
     pub uninstall: Option<String>,
+    /// Where its icon is, in the form the platform's `exe_icon` takes.
+    pub icon: Option<std::path::PathBuf>,
     pub scope: InstallScope,
 }
 

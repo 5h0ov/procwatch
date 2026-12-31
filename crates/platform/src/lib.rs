@@ -531,7 +531,8 @@ pub fn local_datetime() -> String {
     os::local_datetime()
 }
 
-/// A program's icon: width, height and RGBA pixels. `None` without one (or on other systems,
+/// The icon of a program, or of an icon location (`InstalledApp::icon`: a file, on Windows with
+/// `,number` when it holds several): width, height and RGBA pixels. `None` without one (or on other systems,
 /// for now).
 pub fn exe_icon(path: &std::path::Path) -> Option<(u32, u32, Vec<u8>)> {
     os::exe_icon(path)
