@@ -27,6 +27,14 @@ const ROW_H: f32 = 24.0;
 /// that order for as long as the pointer was over it.
 const SETTLED: u8 = 3;
 
+/// A process for the selection: its PID and start time, so a selected process that ends isn't
+/// replaced by a new one the OS gives the same PID (Delete would then end that one).
+type ProcId = (Pid, Option<u64>);
+
+fn proc_id(r: &procwatch_core::model::ProcessRow) -> ProcId {
+    (r.pid, r.start_time)
+}
+
 /// The process list's focus id (one Tab stop for the whole list).
 const LIST_FOCUS: &str = "process-list-focus";
 
@@ -46,7 +54,7 @@ pub struct ProcessList {
     search: String,
     expanded: HashSet<Pid>,
     /// The selected processes (Ctrl/Shift+click, Shift+arrows, Ctrl+A; see `widgets::select`).
-    selection: crate::widgets::select::Selection<Pid>,
+    selection: crate::widgets::select::Selection<ProcId>,
     /// While paused, the list shows this frozen snapshot (order and values) until resumed.
     paused: Option<Snapshot>,
     /// Pointer over the list: keep the row order still (values keep updating) so rows don't move away.
@@ -114,7 +122,7 @@ impl ProcessList {
         let k = keyboard::keyboard(&mut self.selection, ui, &rows, search_focused, list_focused, list_id);
         let (scroll_to, key_toggle) = (k.scroll_to, k.toggle);
         let menu_for = if k.menu { self.selection.cursor().copied() } else { None };
-        let pid_at = |i: usize| rows[i].node.row.pid;
+        let id_at = |i: usize| proc_id(&rows[i].node.row);
         if k.action.is_some() {
             action = k.action;
         }
@@ -202,24 +210,25 @@ impl ProcessList {
                         body.rows(ROW_H, rows.len(), |mut row| {
                             let i = row.index();
                             let r: &VisibleRow = &rows[i];
-                            row.set_selected(self.selection.contains(&r.node.row.pid));
+                            row.set_selected(self.selection.contains(&proc_id(&r.node.row)));
                             for c in &cols {
                                 row.col(|ui| cells::cell(ui, *c, r, cache, s, p, &mut toggle));
                             }
                             let resp = row.response();
                             if resp.clicked() {
                                 let m = resp.ctx.input(|i| i.modifiers);
-                                self.selection.click(i, m.command, m.shift, rows.len(), pid_at);
+                                self.selection.click(i, m.command, m.shift, rows.len(), id_at);
                                 // So the arrow keys and Delete work on the list after a click.
                                 row_clicked = true;
                             } else if resp.secondary_clicked() {
-                                self.selection.secondary(i, pid_at);
+                                self.selection.secondary(i, id_at);
                                 row_clicked = true;
                             }
-                            if menu_for == Some(r.node.row.pid) {
+                            if menu_for == Some(proc_id(&r.node.row)) {
                                 crate::widgets::keys::open_menu(&resp);
                             }
-                            let many = if self.selection.contains(&r.node.row.pid) { self.selection.len() } else { 1 };
+                            let many =
+                                if self.selection.contains(&proc_id(&r.node.row)) { self.selection.len() } else { 1 };
                             crate::widgets::keys::row_menu(&resp, |ui| {
                                 if let Some(a) = menu::context_menu(ui, r.node, many, &self.expanded, &mut menu_expand)
                                 {
@@ -241,7 +250,7 @@ impl ProcessList {
         // The list's one Tab stop, over the rows; the focus ring outlines the whole list.
         let target = crate::widgets::keys::list_stop(ui, out.inner_rect, list_id, row_clicked);
         if target.gained_focus() && self.selection.is_empty() && !rows.is_empty() {
-            self.selection = crate::widgets::select::Selection::only(rows[0].node.row.pid);
+            self.selection = crate::widgets::select::Selection::only(proc_id(&rows[0].node.row));
         }
         // A menu entry or key chosen for a row inside a selection of several acts on all of them.
         let actions = match action {

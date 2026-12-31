@@ -19,19 +19,20 @@ fn descendants(n: &TreeNode, out: &mut Vec<(Pid, Option<u64>)>) {
 pub(super) fn for_selection(
     a: ProcessAction,
     rows: &[procwatch_core::view::VisibleRow],
-    sel: &crate::widgets::select::Selection<Pid>,
+    sel: &crate::widgets::select::Selection<super::ProcId>,
 ) -> Vec<ProcessAction> {
     use ProcessAction::*;
     let chosen = match &a {
         EndTask(p, _) | EndTree(p, _, _) | SetPriority(p, _, _) | SetEfficiency(p, _, _) | Copy(_, p) => *p,
         _ => return vec![a],
     };
-    if sel.len() < 2 || !sel.contains(&chosen) {
+    let selected = |n: &TreeNode| sel.contains(&super::proc_id(&n.row));
+    if sel.len() < 2 || !rows.iter().any(|r| r.node.row.pid == chosen && selected(r.node)) {
         return vec![a];
     }
     rows.iter()
         .map(|r| r.node)
-        .filter(|n| sel.contains(&n.row.pid))
+        .filter(|n| selected(n))
         .map(|n| {
             let (pid, start) = (n.row.pid, n.row.start_time);
             match &a {
