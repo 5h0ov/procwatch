@@ -55,6 +55,10 @@ jobs:
               if found:
                   sys.exit(f"{exe}.exe needs {found[0][:-1].decode()}, which a clean Windows doesn't have")
 
+      # The libraries, fonts and icons built into the exes ask for their notices to come along.
+      - name: third-party licences
+        run: python installer/licenses.py target/release/THIRD-PARTY-LICENSES.txt
+
       # Signed before packaging, so the installer and the zip both carry signed exes. Only files
       # this workflow built are submitted; SignPath checks they came from this repository's CI.
       - name: exes to sign
@@ -82,7 +86,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          $files = "target/release/procwatch.exe", "target/release/pw.exe", "LICENSE-MIT", "LICENSE-APACHE"
+          $files = "target/release/procwatch.exe", "target/release/pw.exe", "LICENSE-MIT", "LICENSE-APACHE", "target/release/THIRD-PARTY-LICENSES.txt"
           Compress-Archive -Path $files -DestinationPath "dist/procwatch-$env:VERSION-windows-x64-portable.zip"
 
       # The installer engine is only needed here, on the build machine, never to build procwatch.

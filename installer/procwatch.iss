@@ -7,7 +7,7 @@
 
 #define AppName "procwatch"
 #define AppVersion GetEnv("PROCWATCH_VERSION")
-; Folder holding the built procwatch.exe and pw.exe.
+; Folder holding the built procwatch.exe and pw.exe, and THIRD-PARTY-LICENSES.txt (licenses.py).
 #define BuildDir GetEnv("PROCWATCH_BUILD")
 #define OutputDir GetEnv("PROCWATCH_DIST")
 
@@ -58,6 +58,7 @@ Source: "{#BuildDir}\procwatch.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#BuildDir}\pw.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE-MIT"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE-APACHE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#BuildDir}\THIRD-PARTY-LICENSES.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
 ; `pw` from any terminal: the install folder on the user's PATH, added once, removed on uninstall.

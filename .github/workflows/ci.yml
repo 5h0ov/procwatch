@@ -32,6 +32,9 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - name: tests
         run: cargo test --workspace --locked
+      # Here too, so a new library without a licence text shows up before a release.
+      - name: third-party licences
+        run: python installer/licenses.py target/THIRD-PARTY-LICENSES.txt
 
   other-systems:
     strategy:
