@@ -84,11 +84,8 @@ as administrator adds per-app network, fan speeds on laptops that restrict them,
 prompts. See [Administrator](docs/task-manager.md#administrator).
 
 **Does it send anything over the internet?**
-One thing by itself: it asks GitHub for the latest version when it starts and every 6 hours while
-open. GitHub sees your IP address, as with any web request; nothing about you or your PC is sent.
-Turn it off with **Settings → Updates → Check for updates automatically**. The rest is only when
-you ask: downloading an update, the Internet benchmark when you click Run, and **Search online**,
-which opens a web search for a program's name in your browser. Connection addresses aren't looked up.
+By itself, only the update check, which you can turn off. Nothing about you or your PC is sent to
+the developer. See [Privacy](#privacy).
 
 **Does it replace Task Manager?**
 Only if you turn on **Settings → Open procwatch instead of Task Manager**. Untick it to undo;
@@ -111,6 +108,44 @@ It uses about 2.5% of one CPU core with the window open, under 2% minimised or i
 **Linux or macOS?**
 Windows only for now. Everything system-specific is in one crate, so other systems can be added
 there.
+
+## Privacy
+
+procwatch has no accounts, ads or telemetry. What it reads about your PC stays on your PC, and the
+developer receives none of it.
+
+**Stored on your PC**, in `%APPDATA%\procwatch`:
+
+- **Settings**, to remember your choices.
+- **App history**, for the App history page: each app's name and how much CPU, energy and disk it used
+  per day. Collected while procwatch runs, including from the tray, and kept for 30 days unless you
+  change it in Settings.
+- **Recordings**, only when you start one, so you can replay it: app names and what they used over time.
+- **Benchmark results**, only when you run one, to compare them.
+
+These are ordinary files in your Windows user folder. Delete the folder to remove them all, or say yes
+when the uninstaller asks. A memory dump, when you make one, goes to `%TEMP%`; it can hold anything
+that app had in memory, so be careful who you send it to.
+
+Everything else, such as command lines, users, services and connections, is only read to show it to
+you, and isn't stored.
+
+**Sent over the internet by itself:** only the update check. It asks GitHub for the latest version at
+start and every 6 hours while open. Turn it off with **Settings → Updates → Check for updates
+automatically**.
+
+**Sent when you ask:**
+
+- downloading an update, from GitHub
+- the Internet benchmark, which sends and receives test data with Cloudflare
+- **Search online**, which opens a Bing search for that name in your browser
+
+Like any website, these see your IP address. Their own policies apply:
+[GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement),
+[Cloudflare](https://www.cloudflare.com/privacypolicy/),
+[Microsoft](https://privacy.microsoft.com/privacystatement).
+
+Questions? [Open an issue](https://github.com/5h0ov/procwatch/issues).
 
 ## Documentation
 
@@ -148,13 +183,7 @@ Windows warning).
 - Committers and approvers: [Shuvadipta Das](https://github.com/5h0ov). Every release is approved
   by hand before it's published.
 - Only files built by the release workflow from this repository are published.
-- Privacy: procwatch collects no data about you or your PC. By itself it only asks GitHub for the
-  latest version, at start and every 6 hours while open (GitHub sees your IP address, as with any
-  web request; see [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
-  Turn it off with Settings → Updates → Check for updates automatically. Anything else happens only
-  when you ask: downloading an update from GitHub, the Internet benchmark
-  ([Cloudflare](https://www.cloudflare.com/privacypolicy/)) when you click Run, and Search online,
-  which opens your browser.
+- Privacy policy: see [Privacy](#privacy).
 
 ## Licence
 
